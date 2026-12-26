@@ -2,7 +2,7 @@
 
 ## Estado del proyecto
 
-**Último build: 1.9.0 / versionCode 18** (2026-12-26, `client/builds/mi-album-1.9.0-vc18.aab`, subido a Play por Nico): PDF fiel al álbum + "Aceptar repetidas" + festejo al completar un álbum. Es el primero configurado para recibir OTA. **El vc17 no se sube.** El próximo es **versionCode 19**. Web en vivo con todo (commit `dff27cd`). Migraciones aplicadas hasta la **0091**.
+**Último build: 1.9.0 / versionCode 19** (2026-12-26, `client/builds/mi-album-1.9.0-vc19.aab`, generado; lo sube Nico a Play): seguir cambiando con álbum completo, coincidencias y cupo en el selector, favoritos, compartir unificado, PDF arriba del álbum, seguridad e índices. Mismo `version` que el vc18 a propósito: sin cambios nativos, una OTA sirve para los dos. El próximo es **versionCode 20**. Web en vivo con todo (commit `e50addd`). Migraciones aplicadas hasta la **0091**.
 
 > **Las OTA nunca le llegaron a nadie hasta el vc17 inclusive** (descubierto 2026-12-26). Los builds locales no mandaban el header `expo-channel-name` (EAS lo inyecta solo en sus propios builds) y el canal `production` no existía; `eas update` igual decía "Published!". Arreglado: canal creado + `updates.requestHeaders` en `app.json` + el meta-data equivalente en `android/app/src/main/AndroidManifest.xml` (gitignoreado; `prebuild` lo regenera desde app.json). Rige desde el vc18. Lo que más abajo dice que "ya está desplegado por OTA" no llegó: esos cambios viajan solo dentro de los builds.
 
@@ -21,7 +21,7 @@ Todo JS. Publicado en web y en el versionCode 18.
 - Geometría de la hoja extraída del pager a `page-config.ts` (`pageHeightFor`, `fitPageGrid`): **tocarla ahí**, la usan la app y el PDF. Las texturas salen de `patternDefs` vía `lib/texture-svg.ts`: solo admite Pattern/Path/Circle/Line.
 - Bug previo sin arreglar: la textura **"Lunas" no dibuja nada** (el segundo arco del path tiene radio 5.5, menor a media cuerda, SVG lo agranda a 7 y anula al primero).
 
-#### Sesión 2026-12-26 (parte 10) — duplicados de código unificados (sin publicar)
+#### Sesión 2026-12-26 (parte 10) — duplicados de código unificados (publicado en web y vc19)
 
 - **Escáner:** `components/scan-qr-parts.tsx` tiene visor, mensajes y canje; `scan.tsx` y `scan.web.tsx` solo leen la cámara. Las pantallas de permiso pasaron a fondo claro (antes texto oscuro sobre negro, ilegible).
 - **Admin:** `components/admin-list.tsx` (`AdminListScreen`, `AdminAlbumCard`, `AdminChip`). Una pantalla de admin nueva parte de ahí.
@@ -43,7 +43,7 @@ Todo JS. Publicado en web y en el versionCode 18.
 - Abrir sobre y canjear QR ahora se aplican con service_role desde la Edge Function (`p_user`): antes el jugador podía elegir las figuritas o canjear sin QR.
 - Se aplicó 0089 → deploy de `open_pack` (v15) y `redeem_qr` (v11) → 0090. En un proyecto nuevo, deployar esas Edge Functions actuales junto con las migraciones.
 
-#### Sesión 2026-12-26 (parte 7) — compartir álbum unificado (sin migraciones, UI sin publicar)
+#### Sesión 2026-12-26 (parte 7) — compartir álbum unificado (sin migraciones)
 
 - `share-album-button.tsx` es el único botón de compartir (owner y jugador). Sin menú de compartir en el navegador, copia la invitación; antes fallaba en silencio.
 - Jugador: el botón subió debajo del progreso y también lo ve quien mira un público sin unirse. Al lado, "Descargar PDF" (antes al final de la pantalla). Owner: se sacó la card "Código para compartir" (pedido de Nico); el código viaja en el mensaje.
@@ -53,17 +53,17 @@ Todo JS. Publicado en web y en el versionCode 18.
 - Decisión de Nico: **favoritos unidireccionales y privados**, no amistad con solicitud. No dan acceso a los álbumes de nadie (ni creados ni jugados): solo se muestran cambios posibles en álbumes compartidos, lo que ya se veía en Coincidencias.
 - **Server**: `user_favorites` (solo por RPC) + `fn_set_favorite`, `fn_my_favorites`, `fn_favorite_trades`, `fn_search_users` (por prefijo, mín. 2 letras, 10 resultados). `fn_album_matches` pone favoritos primero **antes** del tope de 100. Bloquear saca de favoritos.
 - **UI**: `favorite-button.tsx` (estrella) en coincidencias y ofertas, filtro "CON QUIÉN" en `trade/matches.tsx` (`?user=<id>`), pantalla `trade/favorites.tsx` desde el tab Cambios.
-- UI sin publicar (ni web ni OTA). Tipos regenerados.
+- UI publicada en web y vc19. Tipos regenerados.
 
 #### Sesión 2026-12-26 (parte 5) — el selector de "Proponer cambio" muestra coincidencias y cupo (migración 0087, aplicada 2026-12-26)
 
 - `fn_my_trade_summary()`: una fila por álbum que juego, con el jsonb de `fn_trade_limit_status` y la cantidad de coincidencias. Reusa `fn_album_matches(…, 100)` para que el número sea el mismo de la pantalla: si cambia ese tope, cambiar `MATCHES_LIMIT` en `queries/trades.ts` y la RPC. Se pide recién al abrir el selector (~0,1 s por álbum grande).
-- UI sin publicar (se junta con la parte 4). Tipos regenerados.
+- UI publicada en web y vc19. Tipos regenerados.
 
 #### Sesión 2026-12-26 (parte 4) — "Seguir cambiando con álbum completo" sola no hacía nada (migración 0086, aplicada 2026-12-26)
 
 - Con el álbum completo todo lo que recibís ya lo tenés: la opción pasaba el gate P0183 y chocaba siempre con el P0184 si faltaba "Aceptar repetidas". **0086**: completo + `trade_when_complete` ya implica recibir repes, en crear, aceptar y coincidencias. No escribe `accept_owned`, que sigue valiendo solo para el álbum incompleto.
-- **UI** (`trade/matches.tsx`): las dos opciones se ven siempre, también antes de completar. UI sin publicar todavía (ni web ni OTA).
+- **UI** (`trade/matches.tsx`): las dos opciones se ven siempre, también antes de completar. UI publicada en web y vc19.
 
 #### Sesión 2026-12-26 (parte 3) — festejo al completar un álbum (sin migraciones)
 
