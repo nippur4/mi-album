@@ -98,7 +98,10 @@ export function useMyOffers() {
             album:albums!trade_offers_album_id_fkey(name)
           `)
           .or(`from_user.eq.${uid},to_user.eq.${uid}`)
-          .order('created_at', { ascending: false }),
+          .order('created_at', { ascending: false })
+          // Tope del historial. Las pendientes vencen a los 7 días, así que están
+          // entre las más nuevas.
+          .limit(300),
         supabase.rpc('fn_my_offer_flags'),
       ]);
       const { data: rows, error } = offersRes;
@@ -176,7 +179,7 @@ export function useAlbumMatches(albumId: string | undefined) {
     queryFn: async () => {
       const { data, error } = await supabase.rpc('fn_album_matches', {
         p_album_id: albumId!,
-        p_limit: 100,
+        p_limit: MATCHES_LIMIT,
       });
       if (error) throw toAppError(error);
       return ((data ?? []) as any[]) as AlbumMatch[];
@@ -216,6 +219,32 @@ export function useTradeLimitStatus(albumId: string | undefined) {
     },
   });
   return { status: q.data ?? null, isLoading: q.isLoading, refetch: q.refetch };
+}
+
+// Resumen de cambios por álbum para el selector de "Proponer cambio": cupo y
+// cantidad de coincidencias de todos los álbumes que juego, en una sola RPC.
+export const MATCHES_LIMIT = 100;
+
+export interface AlbumTradeSummary {
+  album_id: string;
+  trade_limit: TradeLimitStatus;
+  matches: number;
+}
+
+export function useMyTradeSummary(enabled: boolean) {
+  const { session } = useSession();
+  const uid = session?.user.id;
+  const q = useQuery({
+    queryKey: ['trades', 'summary', uid ?? 'anon'] as const,
+    enabled: enabled && !!uid,
+    staleTime: 15_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('fn_my_trade_summary');
+      if (error) throw toAppError(error);
+      return (data ?? []) as unknown as AlbumTradeSummary[];
+    },
+  });
+  return { summary: q.data, isLoading: q.isLoading };
 }
 
 // Settings de intercambio del jugador en un álbum (seguir cambiando con álbum

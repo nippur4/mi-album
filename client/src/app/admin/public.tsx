@@ -1,23 +1,11 @@
 import Feather from '@expo/vector-icons/Feather';
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  View,
-} from 'react-native';
-import { Alert } from '@/lib/alert';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { Avatar } from '@/components/avatar';
-import { EmptyState } from '@/components/empty-state';
-import { ScreenHeader } from '@/components/screen-header';
-import { StatusBadge } from '@/components/status-badge';
+import { AdminAlbumCard, AdminChip, AdminListScreen } from '@/components/admin-list';
 import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
+import { Alert } from '@/lib/alert';
+import { errorMessage } from '@/lib/errors';
 import {
   rejectAlbumPublicRequest,
   setAlbumPublic,
@@ -25,15 +13,12 @@ import {
   useAdminAlbums,
   type AdminAlbumRow,
 } from '@/lib/queries/admin';
-import { useDesktopCap } from '@/lib/use-is-desktop';
 import { useFocusRefetchStale } from '@/lib/use-focus-refetch';
-import { errorMessage } from '@/lib/errors';
 
 // Gestión de álbumes públicos: los que ya están en el carrusel + las solicitudes
 // pendientes (con su motivo). Aprobar = prender el switch; descartar = borrar el
 // pedido. El RPC ordena las pendientes primero.
 export default function AdminPublicScreen() {
-  const desktopCap = useDesktopCap(960);
   const { albums, isLoading, isRefetching, error, refetch } = useAdminAlbums();
 
   useFocusRefetchStale(['admin', 'albums']);
@@ -43,41 +28,20 @@ export default function AdminPublicScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={desktopCap}>
-        <ScreenHeader title="Álbumes públicos" back />
-        <View style={styles.intro}>
-          <Text style={styles.introText}>
-            Álbumes en el carrusel del inicio + solicitudes pendientes (arriba, con
-            su motivo). Solo álbumes publicados pueden ser públicos.
-          </Text>
-        </View>
-      </View>
-
-      <ScrollView
-        contentContainerStyle={[styles.scroll, desktopCap]}
-        refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={Colors.red} />
-        }
-      >
-        {error ? (
-          <Text style={styles.errorText}>{errorMessage({ message: error })}</Text>
-        ) : isLoading && albums.length === 0 ? (
-          <View style={styles.center}><ActivityIndicator color={Colors.red} /></View>
-        ) : relevant.length === 0 ? (
-          <EmptyState
-            title="No hay públicos ni solicitudes."
-            body="Cuando un owner pida ser público, lo vas a ver acá."
-          />
-        ) : (
-          <View style={{ gap: Spacing.listGap }}>
-            {relevant.map((a) => (
-              <PublicAlbumRow key={a.id} row={a} onChanged={refetch} />
-            ))}
-          </View>
-        )}
-      </ScrollView>
-    </SafeAreaView>
+    <AdminListScreen
+      title="Álbumes públicos"
+      intro="Álbumes en el carrusel del inicio + solicitudes pendientes (arriba, con su motivo). Solo álbumes publicados pueden ser públicos."
+      error={error}
+      loading={isLoading && albums.length === 0}
+      refreshing={isRefetching}
+      onRefresh={refetch}
+      items={relevant}
+      empty={{
+        title: 'No hay públicos ni solicitudes.',
+        body: 'Cuando un owner pida ser público, lo vas a ver acá.',
+      }}
+      renderItem={(a) => <PublicAlbumRow key={a.id} row={a} onChanged={refetch} />}
+    />
   );
 }
 
@@ -132,19 +96,12 @@ function PublicAlbumRow({ row, onChanged }: { row: AdminAlbumRow; onChanged: () 
   }
 
   return (
-    <View style={styles.rowCol}>
-      <View style={styles.row}>
-        <Avatar source={row.name} size={42} />
-        <View style={styles.center2}>
-          <Text style={styles.name} numberOfLines={1}>{row.name}</Text>
-          <View style={styles.badgeRow}>
-            <StatusBadge variant={row.status as any} />
-            {isPending && <Text style={styles.pendingChip}>PENDIENTE</Text>}
-          </View>
-          <Text style={styles.meta}>
-            {row.total_stickers} figus · @{row.owner_name} · {row.member_count} jugando
-          </Text>
-        </View>
+    <AdminAlbumCard
+      name={row.name}
+      status={row.status}
+      meta={`${row.total_stickers} figus · @${row.owner_name} · ${row.member_count} jugando`}
+      chips={isPending && <AdminChip tone="gold" label="PENDIENTE" />}
+      right={
         <Switch
           value={optimistic}
           onValueChange={onToggle}
@@ -152,8 +109,8 @@ function PublicAlbumRow({ row, onChanged }: { row: AdminAlbumRow; onChanged: () 
           trackColor={{ true: Colors.green, false: Colors.paper3 }}
           thumbColor={optimistic ? Colors.paper : Colors.paper2}
         />
-      </View>
-
+      }
+    >
       {isPending && (
         <View style={styles.pendingBox}>
           <Text style={styles.pendingLabel}>MOTIVO DE LA SOLICITUD</Text>
@@ -202,41 +159,11 @@ function PublicAlbumRow({ row, onChanged }: { row: AdminAlbumRow; onChanged: () 
           </View>
         </View>
       )}
-    </View>
+    </AdminAlbumCard>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.paper },
-  intro: { paddingHorizontal: Spacing.screenX, paddingTop: Spacing.sm, paddingBottom: Spacing.md },
-  introText: { fontFamily: FontFamily.body, fontSize: FontSize.bodySmall, color: Colors.inkSoft, lineHeight: 18 },
-  scroll: { paddingHorizontal: Spacing.screenX, paddingBottom: Spacing.xxl, gap: Spacing.md },
-  center: { paddingTop: Spacing.xxl, alignItems: 'center' },
-  errorText: { fontFamily: FontFamily.body, fontSize: FontSize.body, color: Colors.red, textAlign: 'center' },
-  rowCol: {
-    backgroundColor: Colors.paper2,
-    borderRadius: Radius.cardLg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.md,
-    gap: Spacing.sm,
-  },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  center2: { flex: 1, gap: 4 },
-  badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginVertical: 2 },
-  name: { fontFamily: FontFamily.body, fontSize: FontSize.body, fontWeight: '700', color: Colors.ink },
-  meta: { fontFamily: FontFamily.mono, fontSize: 10, color: Colors.muted, letterSpacing: 0.8 },
-  pendingChip: {
-    fontFamily: FontFamily.mono,
-    fontSize: 9,
-    color: Colors.ink,
-    backgroundColor: Colors.gold,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: Radius.pill,
-    letterSpacing: 1,
-    fontWeight: '800',
-  },
   pendingBox: {
     backgroundColor: Colors.amberWarnBg,
     borderRadius: Radius.card,

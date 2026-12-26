@@ -166,16 +166,3 @@ export const Layout = {
   // CTA flotante inferior
   ctaBottomInset: Platform.select({ ios: 8, android: 12 }) ?? 8,
 } as const;
-
-// ============================================================================
-// LEGACY (referencias del template, no usar para nuevo código)
-// ============================================================================
-// Mantenemos estas exports vacías por compat con el template hasta que terminemos
-// el cleanup en src/components/. Después se borran.
-
-export const Fonts = {
-  sans: FontFamily.body,
-  serif: FontFamily.body,
-  rounded: FontFamily.body,
-  mono: FontFamily.mono,
-};

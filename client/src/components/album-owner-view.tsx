@@ -1,12 +1,10 @@
 import Feather from '@expo/vector-icons/Feather';
-import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   View,
@@ -32,6 +30,7 @@ import { ProgressCard } from '@/components/progress-card';
 import { QrPosterModal } from '@/components/qr-poster-modal';
 import { RequestPublicModal } from '@/components/request-public-modal';
 import { ScreenHeader } from '@/components/screen-header';
+import { ShareAlbumButton } from '@/components/share-album-button';
 import { StatusBadge } from '@/components/status-badge';
 import { StickerCell, StickerCellEmpty } from '@/components/sticker-cell';
 import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
@@ -41,7 +40,6 @@ import {
   archiveAlbumByOwner,
   cancelAlbumPublicRequest,
   joinAlbumByCode,
-  joinLinkFor,
   PROTECTED_ALBUM_IDS,
   publishAlbum,
   unarchiveAlbumByOwner,
@@ -50,8 +48,7 @@ import {
   type Album,
   type Sticker,
 } from '@/lib/queries/albums';
-import { downloadAlbumPdf } from '@/lib/album-pdf';
-import { nextDownloadLabel } from '@/lib/download-limit';
+import { useAlbumDownload } from '@/lib/use-album-download';
 import { useSession } from '@/lib/auth';
 import { DEFAULT_PACK_CONFIG, DEFAULT_TRADE_CONFIG, modeFromConfig, type PackConfig, type TradeConfig } from '@/lib/queries/economy';
 import { proFeatureHint } from '@/lib/upsell-copy';
@@ -88,7 +85,7 @@ interface Props {
 
 // Vista del owner sobre su propio álbum.
 // Draft: checklist + uploads (imágenes + plantillas) + grilla editable + publicar.
-// Published: code card + botón Compartir. read_only: aviso de pausa.
+// Published: botón Compartir fijo abajo (el código va en el mensaje). read_only: aviso de pausa.
 export function OwnerAlbumView({ album, stickers, refetch }: Props) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -115,14 +112,13 @@ export function OwnerAlbumView({ album, stickers, refetch }: Props) {
   // directo de esa hoja (botón de editar sobre la hoja del pager).
   const [editPagesInitial, setEditPagesInitial] = useState<number | null>(null);
   const [bulkUpload, setBulkUpload] = useState(false);
-  const [codeCopied, setCodeCopied] = useState(false);
   // Modo reordenar: primer tap elige la figurita, segundo tap el destino
   // (ocupado = swap, vacío = move). Solo draft.
   const [reorderMode, setReorderMode] = useState(false);
   const [reorderFrom, setReorderFrom] = useState<number | null>(null);
   const [reorderError, setReorderError] = useState<string | null>(null);
   const [swapping, setSwapping] = useState(false);
-  const [downloading, setDownloading] = useState(false);
+  const { downloading, download } = useAlbumDownload(album);
   const [publicBusy, setPublicBusy] = useState(false);
   const [requestingPublic, setRequestingPublic] = useState(false);
   const [joiningToPlay, setJoiningToPlay] = useState(false);
@@ -152,19 +148,6 @@ export function OwnerAlbumView({ album, stickers, refetch }: Props) {
     router.push(`/album/${album.id}?as=player`);
   }
 
-  // El feedback "Copiado" se autodestruye tras 2s.
-  useEffect(() => {
-    if (!codeCopied) return;
-    const t = setTimeout(() => setCodeCopied(false), 2000);
-    return () => clearTimeout(t);
-  }, [codeCopied]);
-
-  async function copyShareCode() {
-    if (!album.share_code) return;
-    await Clipboard.setStringAsync(album.share_code);
-    setCodeCopied(true);
-  }
-
   const packConfig: PackConfig = {
     ...DEFAULT_PACK_CONFIG,
     ...((album.pack_config as Partial<PackConfig>) ?? {}),
@@ -192,20 +175,6 @@ export function OwnerAlbumView({ album, stickers, refetch }: Props) {
   ];
   const allReady = items.every((i) => i.done);
   const isDraft = album.status === 'draft';
-
-  async function onShare() {
-    // Link https (clickeable en WhatsApp etc.); el deep link mialbum:// no se
-    // linkifica en apps de mensajería, así que ya no lo mandamos.
-    const link = joinLinkFor(album.share_code);
-    try {
-      await Share.share({
-        message:
-          `Unite a mi álbum "${album.name}" en Mi Álbum de Figuritas:\n\n` +
-          `${link}\n\n` +
-          `Código: ${album.share_code}`,
-      });
-    } catch {}
-  }
 
   async function onPickedCover(asset: import('expo-image-picker').ImagePickerAsset) {
     setCoverBusy(true);
@@ -367,29 +336,9 @@ export function OwnerAlbumView({ album, stickers, refetch }: Props) {
 
   // Descargar el álbum como PDF. Desde el editor incluimos TODAS las figuritas
   // cargadas (a diferencia de la vista jugador, que solo baja las pegadas).
-  async function onDownloadPdf() {
-    if (downloading || stickers.length === 0) return;
-    setDownloading(true);
-    try {
-      const res = await downloadAlbumPdf({
-        album,
-        stickers,
-        subtitle: `${stickers.length} figurita${stickers.length === 1 ? '' : 's'}`,
-        userId: session?.user.id ?? '',
-      });
-      if (res.status === 'rate-limited') {
-        Alert.alert(
-          'Ya lo descargaste esta semana',
-          `Podés volver a descargar este álbum ${nextDownloadLabel(res.nextAt)}.`,
-        );
-      } else if (res.status === 'ad-skipped') {
-        Alert.alert('Descarga cancelada', 'Mirá la propaganda completa para descargar el álbum.');
-      }
-    } catch (err: any) {
-      Alert.alert('No se pudo descargar', errorMessage(err));
-    } finally {
-      setDownloading(false);
-    }
+  function onDownloadPdf() {
+    if (stickers.length === 0) return;
+    download(stickers, `${stickers.length} figurita${stickers.length === 1 ? '' : 's'}`);
   }
 
   // Retirar la solicitud de público (la de enviar la maneja RequestPublicModal).
@@ -423,21 +372,6 @@ export function OwnerAlbumView({ album, stickers, refetch }: Props) {
           caption="CARGADAS"
           rightStat={isDraft ? `${album.total_stickers - stickers.length} para terminar` : undefined}
         />
-
-        {album.status === 'published' && (
-          <Pressable
-            onPress={copyShareCode}
-            style={({ pressed }) => [styles.codeCard, pressed && styles.codeCardPressed]}
-            accessibilityRole="button"
-            accessibilityLabel="Copiar código al portapapeles"
-          >
-            <Text style={styles.codeLabel}>
-              {codeCopied ? '¡COPIADO!' : 'CÓDIGO PARA COMPARTIR · TOCÁ PARA COPIAR'}
-            </Text>
-            <Text style={styles.code}>{album.share_code}</Text>
-            <Text style={styles.codeHint}>Quien lo ingrese se va a unir a tu álbum.</Text>
-          </Pressable>
-        )}
 
         {album.status === 'published' && (
           <QrSection
@@ -556,7 +490,7 @@ export function OwnerAlbumView({ album, stickers, refetch }: Props) {
             texture={album.page_texture ?? DEFAULT_PAGE_TEXTURE}
             cellAspect={album.page_cell_aspect ?? DEFAULT_CELL_ASPECT}
             layout={album.page_layout ?? DEFAULT_PAGE_LAYOUT}
-            overrides={((album.page_overrides as PageOverride[] | null) ?? NO_PAGE_OVERRIDES)}
+            overrides={((album.page_overrides as unknown as PageOverride[] | null) ?? NO_PAGE_OVERRIDES)}
             onPress={() => {
               setEditPagesInitial(null);
               setEditingPages(true);
@@ -706,7 +640,7 @@ export function OwnerAlbumView({ album, stickers, refetch }: Props) {
                 pageTexture={album.page_texture ?? DEFAULT_PAGE_TEXTURE}
                 pageCellAspect={album.page_cell_aspect ?? DEFAULT_CELL_ASPECT}
                 pageLayout={album.page_layout ?? undefined}
-                pageOverrides={((album.page_overrides as PageOverride[] | null) ?? NO_PAGE_OVERRIDES)}
+                pageOverrides={((album.page_overrides as unknown as PageOverride[] | null) ?? NO_PAGE_OVERRIDES)}
                 onEditPage={(i) => {
                   setEditPagesInitial(i);
                   setEditingPages(true);
@@ -913,7 +847,7 @@ export function OwnerAlbumView({ album, stickers, refetch }: Props) {
         currentTexture={album.page_texture ?? DEFAULT_PAGE_TEXTURE}
         currentCellAspect={album.page_cell_aspect ?? DEFAULT_CELL_ASPECT}
         currentLayout={album.page_layout ?? undefined}
-        currentOverrides={((album.page_overrides as PageOverride[] | null) ?? NO_PAGE_OVERRIDES)}
+        currentOverrides={((album.page_overrides as unknown as PageOverride[] | null) ?? NO_PAGE_OVERRIDES)}
         onClose={() => setEditingPages(false)}
         onSaved={refetch}
       />
@@ -978,7 +912,7 @@ export function OwnerAlbumView({ album, stickers, refetch }: Props) {
           </>
         )}
         {album.status === 'published' && (
-          <Button label="Compartir" onPress={onShare} />
+          <ShareAlbumButton album={album} />
         )}
         {album.status === 'read_only' && (
           <Text style={styles.pausedHint}>
@@ -1363,18 +1297,6 @@ const styles = StyleSheet.create({
     paddingBottom: 180,
     gap: Spacing.xl,
   },
-  codeCard: {
-    backgroundColor: Colors.paper2,
-    borderRadius: Radius.cardLg,
-    padding: Spacing.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  codeCardPressed: {
-    backgroundColor: Colors.paper3,
-  },
   // Card "Jugar este álbum" — CTA para que el owner se joinee como jugador.
   playCard: {
     flexDirection: 'row',
@@ -1472,26 +1394,6 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     fontWeight: '700',
     marginTop: 6,
-  },
-  codeLabel: {
-    fontFamily: FontFamily.mono,
-    fontSize: FontSize.monoLabelSmall,
-    color: Colors.muted,
-    letterSpacing: 1.5,
-  },
-  code: {
-    fontFamily: FontFamily.display,
-    fontSize: 42,
-    color: Colors.ink,
-    letterSpacing: 4,
-    marginTop: Spacing.xs,
-  },
-  codeHint: {
-    fontFamily: FontFamily.body,
-    fontSize: FontSize.caption,
-    color: Colors.inkSoft,
-    textAlign: 'center',
-    marginTop: Spacing.xs,
   },
   section: { gap: Spacing.sm },
   sectionLabel: {

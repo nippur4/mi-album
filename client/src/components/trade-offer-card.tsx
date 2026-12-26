@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
+import { FavoriteButton } from '@/components/favorite-button';
 import { StickerMini } from '@/components/sticker-mini';
 import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
 import { resolveTradeOffer, type TradeOffer } from '@/lib/queries/trades';
@@ -31,6 +32,7 @@ export function TradeOfferCard({ offer, side, onResolved }: Props) {
   const palette = STATUS_PALETTE[offer.status];
 
   const otherName = side === 'received' ? offer.from_user_name : offer.to_user_name;
+  const otherId = side === 'received' ? offer.from_user : offer.to_user;
   const otherSource = otherName || (side === 'received' ? 'Usuario' : 'Destino');
 
   // Lo que YO doy / lo que YO recibo (depende del lado).
@@ -68,6 +70,7 @@ export function TradeOfferCard({ offer, side, onResolved }: Props) {
           </Text>
           <Text style={styles.albumLine} numberOfLines={1}>{offer.album_name}</Text>
         </View>
+        <FavoriteButton userId={otherId} name={otherSource} />
         <View style={[styles.pill, { backgroundColor: palette.bg }]}>
           <Text style={[styles.pillText, { color: palette.fg }]}>{palette.label}</Text>
         </View>

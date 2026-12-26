@@ -232,7 +232,7 @@ export const ERROR_COPY: Record<AppErrorKey, string> = {
   not_offer_party: 'No participás de esta oferta.',
   trade_limit_exceeded: 'Llegaste al límite de cambios por este período.',
   trades_disabled: 'Los cambios están desactivados en este álbum.',
-  trade_complete_disabled: 'Ese jugador completó el álbum y no está cambiando. Puede activarlo desde Cambios.',
+  trade_complete_disabled: 'Uno de los dos ya completó el álbum y no tiene activado "Seguir cambiando con álbum completo" en Cambios.',
   already_owned: 'Esa figurita ya la tenés. Activá "aceptar repetidas" en Cambios para recibirla.',
   self_trade_not_allowed: 'No podés intercambiar con vos mismo.',
   to_user_not_member: 'Esa persona no es miembro del álbum.',

@@ -15,8 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/avatar';
 import { QrTabModal } from '@/components/qr-tab-modal';
 import { useSession } from '@/lib/auth';
-import { useMyPacksTabData } from '@/lib/queries/packs-tab';
-import { useMyOffers } from '@/lib/queries/trades';
+import { useNavBadges } from '@/lib/use-nav-badges';
 import { useMyProfile } from '@/lib/queries/profile';
 import { Colors, FontFamily, FontSize, Spacing } from '@/constants/theme';
 
@@ -61,16 +60,7 @@ export function DesktopHeader() {
   const [qrOpen, setQrOpen] = useState(false);
   const tabs = buildTabs(() => setQrOpen(true));
 
-  // Badge de SOBRES: sin abrir + dailies reclamables. Misma query key que la
-  // pantalla del tab, así comparten cache e invalidaciones.
-  const { pending, playable } = useMyPacksTabData();
-  const packsBadge =
-    pending.reduce((acc, r) => acc + r.count, 0) +
-    playable.filter((r) => r.daily.canClaim).length;
-
-  // Badge de CAMBIOS: ofertas recibidas pendientes. Misma query key que el tab.
-  const { received } = useMyOffers();
-  const tradesBadge = received.filter((o) => o.status === 'pending').length;
+  const { packs: packsBadge, trades: tradesBadge } = useNavBadges();
 
   const displayName =
     profile?.display_name ??

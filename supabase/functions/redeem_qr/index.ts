@@ -11,7 +11,7 @@
 
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { decodeQrToken } from '../_shared/qr.ts';
-import { adminClient, CORS, jsonError, jsonOk, userClient } from '../_shared/http.ts';
+import { adminClient, CORS, getCallerId, jsonError, jsonOk, userClient } from '../_shared/http.ts';
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -36,6 +36,8 @@ serve(async (req) => {
   if (!authHeader) {
     return jsonError('auth_required', 401);
   }
+  const callerId = await getCallerId(userClient(authHeader));
+  if (!callerId) return jsonError('auth_required', 401);
 
   // Parsear el album_id del token sin validar firma todavía (necesitamos saber
   // qué álbum es para buscar su qr_secret). Después validamos.
@@ -74,15 +76,12 @@ serve(async (req) => {
   if (!payload) return jsonError('invalid_signature', 401);
   if (payload.album_id !== album.id) return jsonError('token_album_mismatch', 400);
 
-  // Aplicar con el JWT del caller para que auth.uid() funcione en el RPC.
-  const userSupabase = userClient(authHeader);
-
-  const { data: result, error: rpcErr } = await userSupabase.rpc(
+  // Con service_role: si el jugador pudiera llamarla, canjearía sin tener el QR.
+  const { data: result, error: rpcErr } = await adminSupabase.rpc(
     'fn_apply_qr_redeem',
     {
+      p_user: callerId,
       p_album_id: payload.album_id,
-      p_nonce: payload.nonce,
-      p_issued_at: payload.issued_at,
     },
   );
 

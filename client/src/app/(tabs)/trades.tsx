@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AlbumPickerSheet } from '@/components/album-picker-sheet';
+import { Button } from '@/components/button';
 import { EmptyState } from '@/components/empty-state';
 import { HeaderAvatar } from '@/components/header-avatar';
 import { SegmentedControl } from '@/components/segmented-control';
@@ -12,7 +13,7 @@ import { FilterChips, TradeFilterPanel } from '@/components/trade-filter-panel';
 import { TradeOfferCard } from '@/components/trade-offer-card';
 import { Colors, FontFamily, FontSize, Radius, Shadow, Spacing } from '@/constants/theme';
 import { useHomeBundle } from '@/lib/queries/home';
-import { useMyOffers, type TradeOffer } from '@/lib/queries/trades';
+import { useMyOffers, useMyTradeSummary, type TradeOffer } from '@/lib/queries/trades';
 import {
   cardMatches,
   EMPTY_SEARCH,
@@ -55,6 +56,9 @@ export default function TradesTab() {
   // Álbumes que juego: son los únicos donde puedo proponer un cambio. El
   // bundle del Home ya está cacheado casi siempre (mismo queryKey).
   const { joined, isLoading: albumsLoading } = useHomeBundle();
+
+  // Recién al abrir el selector: calcular coincidencias de todos no es gratis.
+  const { summary, isLoading: summaryLoading } = useMyTradeSummary(pickerOpen);
 
   useFocusRefetchStale(['trades', 'offers']);
 
@@ -138,6 +142,11 @@ export default function TradesTab() {
           <Feather name="repeat" size={16} color={Colors.paper} />
           <Text style={styles.proposeLabel}>Proponer cambio</Text>
         </Pressable>
+        <Button
+          label="Mis favoritos"
+          variant="outline"
+          onPress={() => router.push('/trade/favorites')}
+        />
 
         <SegmentedControl
           options={[
@@ -239,6 +248,8 @@ export default function TradesTab() {
         onClose={() => setPickerOpen(false)}
         albums={joined}
         isLoading={albumsLoading}
+        summary={summary}
+        summaryLoading={summaryLoading}
         title="¿En qué álbum querés cambiar?"
         onSelect={(albumId) => router.push(`/trade/matches?albumId=${albumId}&tab=matches`)}
       />

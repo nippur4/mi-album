@@ -1,71 +1,36 @@
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { Alert } from '@/lib/alert';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { AdminAlbumCard, AdminChip, AdminListScreen, ReportCountChip } from '@/components/admin-list';
 import { AlbumModActions } from '@/components/album-mod-actions';
-import { Avatar } from '@/components/avatar';
-import { EmptyState } from '@/components/empty-state';
-import { ScreenHeader } from '@/components/screen-header';
-import { StatusBadge } from '@/components/status-badge';
-import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
-import { resolveAlbumReports, useAdminReports, type AdminReportRow } from '@/lib/queries/admin';
-import { useDesktopCap } from '@/lib/use-is-desktop';
-import { useFocusRefetchStale } from '@/lib/use-focus-refetch';
+import { Colors, FontFamily, FontSize, Spacing } from '@/constants/theme';
+import { Alert } from '@/lib/alert';
 import { errorMessage } from '@/lib/errors';
+import { resolveAlbumReports, useAdminReports, type AdminReportRow } from '@/lib/queries/admin';
+import { useFocusRefetchStale } from '@/lib/use-focus-refetch';
 
 // Álbumes reportados por usuarios: motivo + detalle de cada reporte + acciones
 // (ver / bloquear / eliminar / descartar los reports).
 export default function AdminReportsScreen() {
-  const desktopCap = useDesktopCap(960);
   const { reports, isLoading, isRefetching, error, refetch } = useAdminReports();
 
   useFocusRefetchStale(['admin', 'reports']);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={desktopCap}>
-        <ScreenHeader title="Reports" back />
-        <View style={styles.intro}>
-          <Text style={styles.introText}>
-            Álbumes reportados por los usuarios. Revisá el motivo, moderá si
-            corresponde, y descartá los reports cuando ya los resolviste.
-          </Text>
-        </View>
-      </View>
-
-      <ScrollView
-        contentContainerStyle={[styles.scroll, desktopCap]}
-        refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={Colors.red} />
-        }
-      >
-        {error ? (
-          <Text style={styles.errorText}>{errorMessage({ message: error })}</Text>
-        ) : isLoading && reports.length === 0 ? (
-          <View style={styles.center}><ActivityIndicator color={Colors.red} /></View>
-        ) : reports.length === 0 ? (
-          <EmptyState
-            title="No hay reports pendientes. 🎉"
-            body="Cuando alguien reporte un álbum, aparece acá."
-          />
-        ) : (
-          <View style={{ gap: Spacing.listGap }}>
-            {reports.map((r) => (
-              <ReportCard key={r.album_id} row={r} onChanged={refetch} />
-            ))}
-          </View>
-        )}
-      </ScrollView>
-    </SafeAreaView>
+    <AdminListScreen
+      title="Reports"
+      intro="Álbumes reportados por los usuarios. Revisá el motivo, moderá si corresponde, y descartá los reports cuando ya los resolviste."
+      error={error}
+      loading={isLoading && reports.length === 0}
+      refreshing={isRefetching}
+      onRefresh={refetch}
+      items={reports}
+      empty={{
+        title: 'No hay reports pendientes. 🎉',
+        body: 'Cuando alguien reporte un álbum, aparece acá.',
+      }}
+      renderItem={(r) => <ReportCard key={r.album_id} row={r} onChanged={refetch} />}
+    />
   );
 }
 
@@ -84,20 +49,17 @@ function ReportCard({ row, onChanged }: { row: AdminReportRow; onChanged: () => 
   }
 
   return (
-    <View style={styles.card}>
-      <View style={styles.head}>
-        <Avatar source={row.album_name} size={42} />
-        <View style={styles.center2}>
-          <Text style={styles.name} numberOfLines={1}>{row.album_name}</Text>
-          <View style={styles.badgeRow}>
-            <StatusBadge variant={row.status as any} />
-            {!!row.blocked_at && <Text style={styles.blockedChip}>BLOQUEADO</Text>}
-            <Text style={styles.countChip}>{row.report_count} report{row.report_count > 1 ? 's' : ''}</Text>
-          </View>
-          <Text style={styles.meta}>@{row.owner_name}</Text>
-        </View>
-      </View>
-
+    <AdminAlbumCard
+      name={row.album_name}
+      status={row.status}
+      meta={`@${row.owner_name}`}
+      chips={
+        <>
+          {!!row.blocked_at && <AdminChip tone="red" label="BLOQUEADO" />}
+          <ReportCountChip count={row.report_count} />
+        </>
+      }
+    >
       <View style={styles.reports}>
         {row.reports.map((rep, i) => (
           <View key={i} style={styles.reportItem}>
@@ -122,7 +84,7 @@ function ReportCard({ row, onChanged }: { row: AdminReportRow; onChanged: () => 
           {resolving ? '...' : 'Descartar reports (ya resuelto)'}
         </Text>
       </Pressable>
-    </View>
+    </AdminAlbumCard>
   );
 }
 
@@ -135,33 +97,6 @@ function formatDate(iso: string): string {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.paper },
-  intro: { paddingHorizontal: Spacing.screenX, paddingTop: Spacing.sm, paddingBottom: Spacing.md },
-  introText: { fontFamily: FontFamily.body, fontSize: FontSize.bodySmall, color: Colors.inkSoft, lineHeight: 18 },
-  scroll: { paddingHorizontal: Spacing.screenX, paddingBottom: Spacing.xxl, gap: Spacing.md },
-  center: { paddingTop: Spacing.xxl, alignItems: 'center' },
-  errorText: { fontFamily: FontFamily.body, fontSize: FontSize.body, color: Colors.red, textAlign: 'center' },
-  card: {
-    backgroundColor: Colors.paper2,
-    borderRadius: Radius.cardLg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.md,
-    gap: Spacing.sm,
-  },
-  head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  center2: { flex: 1, gap: 4 },
-  badgeRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginVertical: 2 },
-  name: { fontFamily: FontFamily.body, fontSize: FontSize.body, fontWeight: '700', color: Colors.ink },
-  meta: { fontFamily: FontFamily.mono, fontSize: 10, color: Colors.muted, letterSpacing: 0.8 },
-  blockedChip: {
-    fontFamily: FontFamily.mono, fontSize: 9, color: Colors.paper, backgroundColor: Colors.red,
-    paddingHorizontal: 6, paddingVertical: 2, borderRadius: Radius.pill, letterSpacing: 1, fontWeight: '800',
-  },
-  countChip: {
-    fontFamily: FontFamily.mono, fontSize: 9, color: Colors.ink, backgroundColor: Colors.gold,
-    paddingHorizontal: 6, paddingVertical: 2, borderRadius: Radius.pill, letterSpacing: 1, fontWeight: '800',
-  },
   reports: {
     gap: Spacing.sm,
     borderTopWidth: 1,

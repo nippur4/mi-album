@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/avatar';
 import { CardSearchField } from '@/components/card-search-field';
 import { EmptyState } from '@/components/empty-state';
+import { FavoriteButton } from '@/components/favorite-button';
 import { Pager } from '@/components/pager';
 import { ScreenHeader } from '@/components/screen-header';
 import { SegmentedControl } from '@/components/segmented-control';
@@ -15,6 +16,7 @@ import { StickerMini } from '@/components/sticker-mini';
 import { FilterChips, TradeFilterPanel } from '@/components/trade-filter-panel';
 import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useAlbumDetail } from '@/lib/queries/albums';
+import { useFavoriteIds } from '@/lib/queries/favorites';
 import { usePlayerAlbumSideData } from '@/lib/queries/player-album';
 import { setTradePrefs, useAlbumMatches, useTradeLimitStatus, type TradeLimitStatus } from '@/lib/queries/trades';
 import {
@@ -31,20 +33,28 @@ import { useDesktopCap } from '@/lib/use-is-desktop';
 
 type Tab = 'repes' | 'matches';
 
+// Valor del filtro "Con quién" para ver a todos los favoritos juntos; cualquier
+// otro valor es el id de un usuario.
+const ALL_FAVORITES = 'favorites';
+
 export default function TradeMatchesScreen() {
   // give=<stickerId>: al entrar desde una figurita, abrimos Coincidencias ya
   // filtrando por esa figurita.
   // tab=matches: lo usa "Proponer cambio" del tab Cambios, que entra acá
   // justamente para elegir a quién ofrecerle.
-  const { albumId, give, tab: tabParam } = useLocalSearchParams<{
+  // user=<id>: desde Mis favoritos, filtra por esa persona.
+  const { albumId, give, tab: tabParam, user: userParam } = useLocalSearchParams<{
     albumId: string;
     give?: string;
     tab?: string;
+    user?: string;
   }>();
   const router = useRouter();
   const desktopCap = useDesktopCap(720);
   const [tab, setTab] = useState<Tab>(give || tabParam === 'matches' ? 'matches' : 'repes');
   const [giveFilter, setGiveFilter] = useState<string | null>(give ?? null);
+  const [whoFilter, setWhoFilter] = useState<string | null>(userParam ?? null);
+  const favoriteIds = useFavoriteIds();
   const [search, setSearch] = useState<TradeSearch>(EMPTY_SEARCH);
   const [page, setPage] = useState(0);
   // Solapa "Para cambiar": buscador por nombre/número + paginado de a 50.
@@ -119,10 +129,27 @@ export default function TradeMatchesScreen() {
       .sort((a, b) => a.number - b.number);
   }, [matches]);
 
+  // "Con quién": tus favoritos que tienen alguna coincidencia. El elegido queda
+  // aunque le saques la estrella, para poder destildarlo.
+  const whoOptions = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const mt of matches) {
+      if (favoriteIds.has(mt.other_user_id) || mt.other_user_id === whoFilter)
+        m.set(mt.other_user_id, mt.other_user_name || 'Usuario');
+    }
+    const people = [...m].map(([key, label]) => ({ key, label }));
+    if (people.length > 1 || whoFilter === ALL_FAVORITES)
+      return [{ key: ALL_FAVORITES, label: 'Favoritos' }, ...people];
+    return people;
+  }, [matches, favoriteIds, whoFilter]);
+
   const filteredMatches = useMemo(
     () =>
       matches.filter((m) => {
         if (giveFilter && m.i_give_sticker_id !== giveFilter) return false;
+        if (whoFilter === ALL_FAVORITES) {
+          if (!favoriteIds.has(m.other_user_id)) return false;
+        } else if (whoFilter && m.other_user_id !== whoFilter) return false;
         if (
           search.card &&
           !cardMatches(search.card, [
@@ -134,7 +161,7 @@ export default function TradeMatchesScreen() {
         if (search.user && !userMatches(search.user, [m.other_user_name])) return false;
         return true;
       }),
-    [matches, giveFilter, search],
+    [matches, giveFilter, whoFilter, favoriteIds, search],
   );
 
   const cappedMatches = filteredMatches.slice(0, RESULTS_CAP);
@@ -151,6 +178,10 @@ export default function TradeMatchesScreen() {
   }
   function applySearch(s: TradeSearch) {
     setSearch(s);
+    setPage(0);
+  }
+  function goWho(k: string | null) {
+    setWhoFilter(k);
     setPage(0);
   }
   function goGive(k: string | null) {
@@ -249,15 +280,32 @@ export default function TradeMatchesScreen() {
             )
           ) : matches.length === 0 ? (
             <EmptyState
-              title="Todavía no hay coincidencias."
+              title={
+                isComplete && !tradeWhenComplete
+                  ? '¡Ya completaste este álbum!'
+                  : 'Todavía no hay coincidencias.'
+              }
               body={
-                acceptOwned
+                isComplete
+                  ? tradeWhenComplete
+                    ? 'Cuando a otro jugador le falte alguna de tus repes y tenga una para darte, aparece acá.'
+                    : 'Para ayudar a otros con tus repes, activá "Seguir cambiando con álbum completo".'
+                  : acceptOwned
                   ? 'Cuando otros usuarios tengan figuritas para darte y vos lo que ellos buscan, aparecen acá.'
                   : 'Cuando otros usuarios tengan lo que te falta y vos lo que ellos buscan, aparecen acá. Para ver más opciones, activá "Aceptar repetidas".'
               }
             />
           ) : (
             <View style={{ gap: Spacing.md }}>
+              {(whoOptions.length > 0 || whoFilter !== null) && (
+                <FilterChips
+                  label="CON QUIÉN"
+                  allLabel="Todos"
+                  options={whoOptions}
+                  value={whoFilter}
+                  onChange={goWho}
+                />
+              )}
               {giveOptions.length > 1 && (
                 <FilterChips
                   label="QUÉ FIGURITA QUERÉS CAMBIAR"
@@ -301,7 +349,13 @@ export default function TradeMatchesScreen() {
                     >
                       <Avatar source={m.other_user_name || 'Usuario'} size={40} />
                       <View style={styles.matchCenter}>
-                        <Text style={styles.matchName}>{m.other_user_name}</Text>
+                        <View style={styles.matchHead}>
+                          <Text style={styles.matchName} numberOfLines={1}>{m.other_user_name}</Text>
+                          <FavoriteButton
+                            userId={m.other_user_id}
+                            name={m.other_user_name || 'Usuario'}
+                          />
+                        </View>
                         <View style={styles.matchRow}>
                           <StickerMini
                             thumbKey={m.i_give_sticker_thumb_key}
@@ -344,8 +398,8 @@ export default function TradeMatchesScreen() {
 }
 
 // Settings de cambio del jugador para ESTE álbum (por-usuario-por-álbum),
-// default off. "Seguir cambiando" solo tiene efecto con el álbum completo, así
-// que aparece recién ahí (o si ya estaba activada, para poder apagarla).
+// default off. Las dos se ven siempre: "Seguir cambiando" se puede dejar activada
+// antes de completar. Con el álbum completo alcanza con esa sola (0086).
 function TradePrefsSection({
   albumId,
   tradeWhenComplete,
@@ -386,26 +440,26 @@ function TradePrefsSection({
     <View style={styles.prefs}>
       <PrefRow
         title="Aceptar repetidas"
-        hint="Recibí en un cambio figuritas que ya tenés. Vas a ver más coincidencias."
+        hint={
+          isComplete
+            ? 'Con el álbum completo no hace falta: alcanza con la opción de abajo.'
+            : 'Recibí en un cambio figuritas que ya tenés. Vas a ver más coincidencias.'
+        }
         value={ao}
         disabled={busy}
         onChange={(v) => save(twc, v)}
       />
-      {(isComplete || twc) && (
-        <PrefRow
-          title="Seguir cambiando con álbum completo"
-          hint="Ya no recibís sobres, pero podés usar tus repes para ayudar a otros."
-          value={twc}
-          disabled={busy}
-          onChange={(v) => save(v, ao)}
-        />
-      )}
-
-      {isComplete && twc && !ao && (
-        <Text style={styles.prefWarn}>
-          Para ayudar con tus repes necesitás también &quot;Aceptar repetidas&quot;.
-        </Text>
-      )}
+      <PrefRow
+        title="Seguir cambiando con álbum completo"
+        hint={
+          isComplete
+            ? 'Usá tus repes para ayudar a otros. A cambio recibís figuritas repetidas.'
+            : 'Cuando lo completes, vas a poder usar tus repes para ayudar a otros.'
+        }
+        value={twc}
+        disabled={busy}
+        onChange={(v) => save(v, ao)}
+      />
       {error && <Text style={styles.prefError}>{error}</Text>}
     </View>
   );
@@ -535,11 +589,6 @@ const styles = StyleSheet.create({
     color: Colors.inkSoft,
     lineHeight: 16,
   },
-  prefWarn: {
-    fontFamily: FontFamily.body,
-    fontSize: FontSize.caption,
-    color: Colors.amberWarn,
-  },
   prefError: {
     fontFamily: FontFamily.body,
     fontSize: FontSize.caption,
@@ -589,7 +638,9 @@ const styles = StyleSheet.create({
   },
   matchPressed: { opacity: 0.85 },
   matchCenter: { flex: 1, gap: 6 },
+  matchHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   matchName: {
+    flexShrink: 1,
     fontFamily: FontFamily.body,
     fontSize: FontSize.bodySmall,
     fontWeight: '700',

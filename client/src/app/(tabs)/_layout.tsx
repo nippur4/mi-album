@@ -5,8 +5,7 @@ import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { QrTabModal } from '@/components/qr-tab-modal';
-import { useMyPacksTabData } from '@/lib/queries/packs-tab';
-import { useMyOffers } from '@/lib/queries/trades';
+import { useNavBadges } from '@/lib/use-nav-badges';
 import { Colors, FontFamily } from '@/constants/theme';
 
 // Estilo compartido de los badges rojos de las tabs (Sobres y Cambios).
@@ -28,17 +27,7 @@ export default function TabsLayout() {
   const isWeb = Platform.OS === 'web';
   const [qrModalVisible, setQrModalVisible] = useState(false);
 
-  // Badge de la tab Sobres: sobres sin abrir + dailies reclamables ahora.
-  // Comparte cache (misma query key) con la pantalla del tab.
-  const { pending, playable } = useMyPacksTabData();
-  const packsBadge =
-    pending.reduce((acc, r) => acc + r.count, 0) +
-    playable.filter((r) => r.daily.canClaim).length;
-
-  // Badge de la tab Cambios: ofertas recibidas pendientes de responder.
-  // Comparte cache con la pantalla del tab (misma query key en useMyOffers).
-  const { received } = useMyOffers();
-  const tradesBadge = received.filter((o) => o.status === 'pending').length;
+  const { packs: packsBadge, trades: tradesBadge } = useNavBadges();
 
   return (
     <>

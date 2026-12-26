@@ -44,6 +44,7 @@ export type Database = {
           album_id: string
           qr_secret: string
         }
+        ComputedFields: never
         Insert: {
           album_id: string
           qr_secret: string
@@ -72,6 +73,7 @@ export type Database = {
           reporter_id: string
           resolved_at: string | null
         }
+        ComputedFields: never
         Insert: {
           album_id: string
           created_at?: string
@@ -119,13 +121,13 @@ export type Database = {
           number_start: number
           owner_hidden: boolean
           owner_id: string | null
-          pack_config: Json
+          pack_config: NonNullable<Json>
           pack_large_key: string | null
           pack_thumb_key: string | null
           page_bg_color: string
           page_cell_aspect: string
           page_layout: string
-          page_overrides: Json
+          page_overrides: NonNullable<Json>
           page_texture: string
           public_rank: number
           public_request_note: string | null
@@ -135,8 +137,9 @@ export type Database = {
           share_code: string
           status: Database["public"]["Enums"]["album_status"]
           total_stickers: number
-          trade_config: Json
+          trade_config: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           blocked_at?: string | null
           cover_large_key?: string | null
@@ -148,13 +151,13 @@ export type Database = {
           number_start?: number
           owner_hidden?: boolean
           owner_id?: string | null
-          pack_config?: Json
+          pack_config?: NonNullable<Json>
           pack_large_key?: string | null
           pack_thumb_key?: string | null
           page_bg_color?: string
           page_cell_aspect?: string
           page_layout?: string
-          page_overrides?: Json
+          page_overrides?: NonNullable<Json>
           page_texture?: string
           public_rank?: number
           public_request_note?: string | null
@@ -164,7 +167,7 @@ export type Database = {
           share_code: string
           status?: Database["public"]["Enums"]["album_status"]
           total_stickers: number
-          trade_config?: Json
+          trade_config?: NonNullable<Json>
         }
         Update: {
           blocked_at?: string | null
@@ -177,13 +180,13 @@ export type Database = {
           number_start?: number
           owner_hidden?: boolean
           owner_id?: string | null
-          pack_config?: Json
+          pack_config?: NonNullable<Json>
           pack_large_key?: string | null
           pack_thumb_key?: string | null
           page_bg_color?: string
           page_cell_aspect?: string
           page_layout?: string
-          page_overrides?: Json
+          page_overrides?: NonNullable<Json>
           page_texture?: string
           public_rank?: number
           public_request_note?: string | null
@@ -193,7 +196,7 @@ export type Database = {
           share_code?: string
           status?: Database["public"]["Enums"]["album_status"]
           total_stickers?: number
-          trade_config?: Json
+          trade_config?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -215,6 +218,7 @@ export type Database = {
           source: Database["public"]["Enums"]["pack_source"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           album_id: string
           contents?: Json | null
@@ -263,6 +267,7 @@ export type Database = {
           thumb_key: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -302,6 +307,7 @@ export type Database = {
           push_token: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           push_token: string
           user_id: string
@@ -329,6 +335,7 @@ export type Database = {
           id: string
           is_admin: boolean
         }
+        ComputedFields: never
         Insert: {
           avatar_thumb_key?: string | null
           avatar_url?: string | null
@@ -357,8 +364,9 @@ export type Database = {
           number: number
           rarity: Database["public"]["Enums"]["sticker_rarity"]
           thumb_key: string
-          traits: Json
+          traits: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           album_id: string
           created_at?: string
@@ -368,7 +376,7 @@ export type Database = {
           number: number
           rarity?: Database["public"]["Enums"]["sticker_rarity"]
           thumb_key: string
-          traits?: Json
+          traits?: NonNullable<Json>
         }
         Update: {
           album_id?: string
@@ -379,7 +387,7 @@ export type Database = {
           number?: number
           rarity?: Database["public"]["Enums"]["sticker_rarity"]
           thumb_key?: string
-          traits?: Json
+          traits?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -403,6 +411,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           entitlement_id: string
           expires_at: string
@@ -448,6 +457,7 @@ export type Database = {
           status: Database["public"]["Enums"]["trade_status"]
           to_user: string
         }
+        ComputedFields: never
         Insert: {
           album_id: string
           created_at?: string
@@ -538,6 +548,7 @@ export type Database = {
           user_id: string
           welcome_granted: boolean
         }
+        ComputedFields: never
         Insert: {
           accept_owned?: boolean
           album_id: string
@@ -587,6 +598,7 @@ export type Database = {
           blocker_id: string
           created_at: string
         }
+        ComputedFields: never
         Insert: {
           blocked_id: string
           blocker_id: string
@@ -623,6 +635,7 @@ export type Database = {
           sticker_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           first_obtained_at?: string
           last_obtained_at?: string
@@ -663,6 +676,40 @@ export type Database = {
           },
         ]
       }
+      user_favorites: {
+        Row: {
+          created_at: string
+          favorite_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          favorite_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          favorite_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_favorites_favorite_id_fkey"
+            columns: ["favorite_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_favorites_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       v_user_album_inventory: {
@@ -677,6 +724,7 @@ export type Database = {
           tradable_stock: number | null
           user_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "user_album_membership_album_id_fkey"
@@ -696,8 +744,11 @@ export type Database = {
       }
     }
     Functions: {
-      _cron_notify_daily_available: { Args: never; Returns: undefined }
-      _fn_ad_albums: { Args: never; Returns: string[] }
+      _cron_notify_daily_available: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      _fn_ad_albums: { Args: Record<PropertyKey, never>; Returns: string[] }
       _fn_ad_packs_today: { Args: { p_user_id: string }; Returns: number }
       _fn_album_completed: {
         Args: { p_album_id: string; p_total: number; p_user: string }
@@ -717,7 +768,7 @@ export type Database = {
         Returns: undefined
       }
       fn_ad_pack_status: { Args: { p_album_id: string }; Returns: Json }
-      fn_ad_pack_summary: { Args: never; Returns: Json }
+      fn_ad_pack_summary: { Args: Record<PropertyKey, never>; Returns: Json }
       fn_add_sticker: {
         Args: {
           p_album_id: string
@@ -765,7 +816,7 @@ export type Database = {
       }
       fn_admin_delete_preset: { Args: { p_id: string }; Returns: undefined }
       fn_admin_list_album_reports: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           album_id: string
           album_name: string
@@ -780,7 +831,7 @@ export type Database = {
         }[]
       }
       fn_admin_list_albums: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           blocked_at: string
           created_at: string
@@ -800,7 +851,7 @@ export type Database = {
         }[]
       }
       fn_admin_list_presets: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           active: boolean
           created_at: string
@@ -824,7 +875,7 @@ export type Database = {
         Args: { p_album_id: string }
         Returns: undefined
       }
-      fn_admin_stats: { Args: never; Returns: Json }
+      fn_admin_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       fn_admin_unblock_album: {
         Args: { p_album_id: string }
         Returns: undefined
@@ -884,11 +935,11 @@ export type Database = {
         }[]
       }
       fn_apply_pack_open: {
-        Args: { p_pack_id: string; p_sticker_ids: string[] }
+        Args: { p_pack_id: string; p_sticker_ids: string[]; p_user: string }
         Returns: Json
       }
       fn_apply_qr_redeem: {
-        Args: { p_album_id: string; p_issued_at: string; p_nonce: string }
+        Args: { p_album_id: string; p_user: string }
         Returns: Json
       }
       fn_archive_album: { Args: { p_album_id: string }; Returns: undefined }
@@ -909,13 +960,13 @@ export type Database = {
           number_start: number
           owner_hidden: boolean
           owner_id: string | null
-          pack_config: Json
+          pack_config: NonNullable<Json>
           pack_large_key: string | null
           pack_thumb_key: string | null
           page_bg_color: string
           page_cell_aspect: string
           page_layout: string
-          page_overrides: Json
+          page_overrides: NonNullable<Json>
           page_texture: string
           public_rank: number
           public_request_note: string | null
@@ -925,7 +976,7 @@ export type Database = {
           share_code: string
           status: Database["public"]["Enums"]["album_status"]
           total_stickers: number
-          trade_config: Json
+          trade_config: NonNullable<Json>
         }
         SetofOptions: {
           from: "*"
@@ -962,19 +1013,34 @@ export type Database = {
         }
         Returns: Json
       }
-      fn_delete_account: { Args: never; Returns: undefined }
+      fn_delete_account: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       fn_delete_album: {
         Args: { p_album_id: string; p_confirm_email: string }
         Returns: string
       }
       fn_delete_sticker: { Args: { p_sticker_id: string }; Returns: undefined }
       fn_enable_album_qr: { Args: { p_album_id: string }; Returns: undefined }
-      fn_enforce_expired_subscriptions: { Args: never; Returns: number }
+      fn_enforce_expired_subscriptions: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       fn_enforce_subscription_gates: {
         Args: { p_owner_id: string }
         Returns: undefined
       }
-      fn_gen_share_code: { Args: never; Returns: string }
+      fn_favorite_trades: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          album_id: string
+          album_name: string
+          matches: number
+          user_id: string
+        }[]
+      }
+      fn_gen_share_code: { Args: Record<PropertyKey, never>; Returns: string }
       fn_grant_packs: {
         Args: {
           p_album: string
@@ -988,13 +1054,16 @@ export type Database = {
         Args: { p_album_id: string }
         Returns: undefined
       }
-      fn_home_bundle: { Args: never; Returns: Json }
+      fn_home_bundle: { Args: Record<PropertyKey, never>; Returns: Json }
       fn_is_pro: { Args: { p_user: string }; Returns: boolean }
       fn_join_album: { Args: { p_share_code: string }; Returns: Json }
-      fn_my_achievement_stats: { Args: never; Returns: Json }
-      fn_my_avatar_unlocks: { Args: never; Returns: Json }
+      fn_my_achievement_stats: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      fn_my_avatar_unlocks: { Args: Record<PropertyKey, never>; Returns: Json }
       fn_my_blocks: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           avatar_thumb_key: string
           blocked_id: string
@@ -1002,23 +1071,39 @@ export type Database = {
           display_name: string
         }[]
       }
+      fn_my_favorites: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          avatar_thumb_key: string
+          display_name: string
+          user_id: string
+        }[]
+      }
       fn_my_offer_flags: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           incoming_qty: number
           offer_id: string
           sender_blocked: boolean
         }[]
       }
-      fn_my_packs_tab_data: { Args: never; Returns: Json }
+      fn_my_packs_tab_data: { Args: Record<PropertyKey, never>; Returns: Json }
       fn_my_pending_packs: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           album_id: string
           album_name: string
           cover_thumb_key: string
           pack_thumb_key: string
           pending_count: number
+        }[]
+      }
+      fn_my_trade_summary: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          album_id: string
+          matches: number
+          trade_limit: Json
         }[]
       }
       fn_paste_sticker: { Args: { p_sticker_id: string }; Returns: undefined }
@@ -1042,6 +1127,14 @@ export type Database = {
         Returns: Json
       }
       fn_rotate_qr_secret: { Args: { p_album_id: string }; Returns: undefined }
+      fn_search_users: {
+        Args: { p_query: string }
+        Returns: {
+          avatar_thumb_key: string
+          display_name: string
+          user_id: string
+        }[]
+      }
       fn_set_album_public: {
         Args: { p_album_id: string; p_is_public: boolean }
         Returns: undefined
@@ -1052,6 +1145,10 @@ export type Database = {
       }
       fn_set_daily_muted: {
         Args: { p_album_id: string; p_muted: boolean }
+        Returns: undefined
+      }
+      fn_set_favorite: {
+        Args: { p_on: boolean; p_user: string }
         Returns: undefined
       }
       fn_set_free_active_album: {

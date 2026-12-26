@@ -10,7 +10,7 @@
 //   4xx   { error: string }
 
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
-import { CORS, jsonError, jsonOk, userClient } from '../_shared/http.ts';
+import { adminClient, CORS, getCallerId, jsonError, jsonOk, userClient } from '../_shared/http.ts';
 
 type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 
@@ -70,6 +70,8 @@ serve(async (req) => {
   }
 
   const supabase = userClient(authHeader);
+  const callerId = await getCallerId(supabase);
+  if (!callerId) return jsonError('auth_required', 401);
 
   // 1. Cargar el pack (RLS asegura que sea del caller).
   const { data: pack, error: packErr } = await supabase
@@ -115,10 +117,13 @@ serve(async (req) => {
   //    se entregan tantas únicas como haya.
   const picked = pickPack(stickers as Sticker[], packSize);
 
-  // 5. Persistir transaccionalmente vía RPC.
-  const { data: applied, error: applyErr } = await supabase.rpc(
+  // 5. Persistir transaccionalmente vía RPC. Con service_role: si el jugador
+  //    pudiera llamarla, elegiría qué figuritas le tocan. La RPC igual valida
+  //    que el sobre sea de p_user.
+  const { data: applied, error: applyErr } = await adminClient().rpc(
     'fn_apply_pack_open',
     {
+      p_user: callerId,
       p_pack_id: pack_id,
       p_sticker_ids: picked.map((s) => s.id),
     },

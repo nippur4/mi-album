@@ -169,7 +169,7 @@ export function buildAlbumHtml({ album, stickers, subtitle, fonts }: HtmlOptions
     album.total_stickers,
     album.page_bg_color ?? DEFAULT_PAGE_COLOR,
     album.page_texture ?? DEFAULT_PAGE_TEXTURE,
-    (album.page_overrides as PageOverride[] | null) ?? NO_PAGE_OVERRIDES,
+    (album.page_overrides as unknown as PageOverride[] | null) ?? NO_PAGE_OVERRIDES,
     albumNumberStart(album),
     album.page_cell_aspect ?? DEFAULT_CELL_ASPECT,
     album.page_layout ?? DEFAULT_PAGE_LAYOUT,

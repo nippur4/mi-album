@@ -51,7 +51,7 @@ export default function StickerDetailScreen() {
   return isOwnerDraft ? (
     <EditStickerView
       sticker={sticker}
-      packConfig={album.pack_config as PackConfig | null}
+      packConfig={album.pack_config as unknown as PackConfig | null}
     />
   ) : (
     <ViewStickerView

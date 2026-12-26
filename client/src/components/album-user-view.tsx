@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Fragment, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Alert } from '@/lib/alert';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -17,18 +17,17 @@ import { Pager } from '@/components/pager';
 import { PastedFlash } from '@/components/pasted-flash';
 import { ProgressCard } from '@/components/progress-card';
 import { ScreenHeader } from '@/components/screen-header';
+import { ShareAlbumButton } from '@/components/share-album-button';
 import { StickerCell, StickerCellMissing } from '@/components/sticker-cell';
 import { ToPasteCard } from '@/components/to-paste-card';
 import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
 import { celebrateIfCompleted } from '@/lib/album-celebration';
-import { downloadAlbumPdf } from '@/lib/album-pdf';
-import { nextDownloadLabel } from '@/lib/download-limit';
+import { useAlbumDownload } from '@/lib/use-album-download';
 import { useSession } from '@/lib/auth';
 import {
   albumNumberStart,
   hideAlbumByPlayer,
   joinAlbumByCode,
-  joinLinkFor,
   useIsMember,
   type Album,
   type Sticker,
@@ -176,7 +175,7 @@ export function UserAlbumView({ album, stickers }: Props) {
   const [leaveError, setLeaveError] = useState<string | null>(null);
   const [pocketQuery, setPocketQuery] = useState('');
   const [pocketPage, setPocketPage] = useState(0);
-  const [downloading, setDownloading] = useState(false);
+  const { downloading, download } = useAlbumDownload(album);
 
   // Moderación: reportar el álbum o bloquear a su creador (dejar de verlo).
   const [reporting, setReporting] = useState(false);
@@ -233,51 +232,15 @@ export function UserAlbumView({ album, stickers }: Props) {
     void celebrateIfCompleted(album.id);
   }
 
-  // Compartir el álbum: cualquier jugador (no solo el owner) puede invitar a
-  // otros con el link https + el código. El share_code viaja en el álbum (ya se
-  // usa para el CTA de unirse a públicos).
-  async function onShareAlbum() {
-    const link = joinLinkFor(album.share_code);
-    try {
-      await Share.share({
-        message:
-          `¡Sumate al álbum "${album.name}" en Mi Álbum de Figuritas!\n\n` +
-          `${link}\n\n` +
-          `Código: ${album.share_code}`,
-      });
-    } catch {}
-  }
-
   // Descargar el álbum como PDF. Desde la vista jugador incluimos SOLO las
   // figuritas pegadas al momento (la colección real del jugador).
-  async function onDownloadPdf() {
-    if (downloading) return;
+  function onDownloadPdf() {
     const pasted = stickers.filter((s) => collection.get(s.id)?.pasted);
     if (pasted.length === 0) {
       Alert.alert('Nada para descargar', 'Todavía no pegaste ninguna figurita en este álbum.');
       return;
     }
-    setDownloading(true);
-    try {
-      const res = await downloadAlbumPdf({
-        album,
-        stickers: pasted,
-        subtitle: `Mi colección · ${pasted.length} / ${album.total_stickers}`,
-        userId: session?.user.id ?? '',
-      });
-      if (res.status === 'rate-limited') {
-        Alert.alert(
-          'Ya lo descargaste esta semana',
-          `Podés volver a descargar este álbum ${nextDownloadLabel(res.nextAt)}.`,
-        );
-      } else if (res.status === 'ad-skipped') {
-        Alert.alert('Descarga cancelada', 'Mirá la propaganda completa para descargar el álbum.');
-      }
-    } catch (err: any) {
-      Alert.alert('No se pudo descargar', errorMessage(err));
-    } finally {
-      setDownloading(false);
-    }
+    download(pasted, `Mi colección · ${pasted.length} / ${album.total_stickers}`);
   }
 
   // Conteos de la colección. Memoizados junto con el resto de las derivaciones
@@ -415,6 +378,30 @@ export function UserAlbumView({ album, stickers }: Props) {
             .join(' · ')}
         />
 
+        {/* Arriba y para todos, también quien mira un álbum público sin
+            unirse: al final de la pantalla no se encontraba. Solo publicado:
+            a uno pausado no se puede entrar. En pantallas muy angostas los
+            dos botones se apilan (flexWrap). */}
+        <View style={styles.albumActions}>
+          {album.status === 'published' && (
+            <ShareAlbumButton
+              album={album}
+              variant="outline"
+              compact
+              style={styles.albumAction}
+            />
+          )}
+          {isMember && myPastedCount > 0 && (
+            <Button
+              label="Descargar PDF"
+              variant="gold"
+              onPress={onDownloadPdf}
+              loading={downloading}
+              style={styles.albumAction}
+            />
+          )}
+        </View>
+
         {/* El álbum: solo pegadas + huecos. Las "por pegar" viven en la sección
             de abajo, no encima de la grilla. */}
         <View style={styles.section}>
@@ -428,7 +415,7 @@ export function UserAlbumView({ album, stickers }: Props) {
             pageTexture={album.page_texture}
             pageCellAspect={album.page_cell_aspect ?? undefined}
             pageLayout={album.page_layout ?? undefined}
-            pageOverrides={(album.page_overrides as PageOverride[] | null) ?? NO_PAGE_OVERRIDES}
+            pageOverrides={(album.page_overrides as unknown as PageOverride[] | null) ?? NO_PAGE_OVERRIDES}
             renderCell={(n, cellStyle) => {
               const s = stickerByNumber.get(n);
               if (!s) return <StickerCellMissing number={n} style={cellStyle} />;
@@ -525,20 +512,6 @@ export function UserAlbumView({ album, stickers }: Props) {
             variant="outline"
             onPress={() => router.push(`/trade/matches?albumId=${album.id}`)}
           />
-        )}
-
-        {isMember && myPastedCount > 0 && (
-          <Button
-            label={downloading ? 'Generando…' : 'Descargar mi álbum (PDF)'}
-            variant="outline"
-            onPress={onDownloadPdf}
-            disabled={downloading}
-            loading={downloading}
-          />
-        )}
-
-        {isMember && (
-          <Button label="Compartir álbum" variant="outline" onPress={onShareAlbum} />
         )}
 
         {/* Silenciar el sobre diario de este álbum. Solo tiene sentido si el
@@ -793,6 +766,8 @@ const styles = StyleSheet.create({
     paddingBottom: 210,
     gap: Spacing.xl,
   },
+  albumActions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
+  albumAction: { flexGrow: 1, flexBasis: 160, paddingHorizontal: Spacing.sm },
   section: { gap: Spacing.sm },
   sectionLabel: {
     fontFamily: FontFamily.mono,
