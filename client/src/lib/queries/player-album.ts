@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { supabase } from '@/lib/supabase';
 import { useSession } from '@/lib/auth';
-import { qk } from '@/lib/query-client';
+import { qk, queryClient } from '@/lib/query-client';
 import { toAppError } from '@/lib/errors';
 import { parseDailyStatus, type DailyPackStatus } from '@/lib/queries/daily';
 
@@ -56,39 +56,54 @@ const EMPTY_CACHE: BundleCache = {
   acceptOwned: false,
 };
 
+async function loadSideData(albumId: string): Promise<BundleCache> {
+  const { data, error } = await supabase.rpc('fn_player_album_sidedata', {
+    p_album_id: albumId,
+  });
+  if (error) throw toAppError(error);
+  if (!data) return EMPTY_CACHE;
+  const payload = data as any;
+
+  const collection: CollectionEntry[] = ((payload.collection ?? []) as any[]).map(
+    (row) => ({
+      sticker_id: row.sticker_id,
+      pasted: !!row.pasted,
+      quantity: Number(row.quantity ?? 0),
+    }),
+  );
+
+  return {
+    collection,
+    packsAvailable: Number(payload.packs_available ?? 0),
+    daily: parseDailyStatus(payload.daily),
+    dailyMuted: !!payload.daily_muted,
+    tradeWhenComplete: !!payload.trade_when_complete,
+    acceptOwned: !!payload.accept_owned,
+  };
+}
+
+const sideDataKey = (albumId: string | undefined, uid: string | undefined) =>
+  [...qk.playerAlbum.sideData(albumId), uid ?? 'anon'] as const;
+
+// Estado actual del jugador fuera de un componente, siempre confirmado con el
+// server (staleTime 0); si ya hay un refetch en vuelo, se cuelga de ese.
+export function fetchPlayerSideData(albumId: string, uid: string): Promise<BundleCache> {
+  return queryClient.fetchQuery({
+    queryKey: sideDataKey(albumId, uid),
+    staleTime: 0,
+    queryFn: () => loadSideData(albumId),
+  });
+}
+
 export function usePlayerAlbumSideData(albumId: string | undefined) {
   const { session } = useSession();
   const uid = session?.user.id;
 
   const q = useQuery({
-    queryKey: [...qk.playerAlbum.sideData(albumId), uid ?? 'anon'] as const,
+    queryKey: sideDataKey(albumId, uid),
     enabled: !!uid && !!albumId,
     staleTime: 10_000,
-    queryFn: async (): Promise<BundleCache> => {
-      const { data, error } = await supabase.rpc('fn_player_album_sidedata', {
-        p_album_id: albumId!,
-      });
-      if (error) throw toAppError(error);
-      if (!data) return EMPTY_CACHE;
-      const payload = data as any;
-
-      const collection: CollectionEntry[] = ((payload.collection ?? []) as any[]).map(
-        (row) => ({
-          sticker_id: row.sticker_id,
-          pasted: !!row.pasted,
-          quantity: Number(row.quantity ?? 0),
-        }),
-      );
-
-      return {
-        collection,
-        packsAvailable: Number(payload.packs_available ?? 0),
-        daily: parseDailyStatus(payload.daily),
-        dailyMuted: !!payload.daily_muted,
-        tradeWhenComplete: !!payload.trade_when_complete,
-        acceptOwned: !!payload.accept_owned,
-      };
-    },
+    queryFn: () => loadSideData(albumId!),
   });
 
   // Reconstruimos el Map desde el array cacheado. Array.isArray protege el

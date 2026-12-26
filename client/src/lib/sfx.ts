@@ -17,6 +17,7 @@ const SOURCES = {
   card: require('../../assets/sounds/card-pop.wav'),
   sparkle: require('../../assets/sounds/sparkle.wav'),
   legendary: require('../../assets/sounds/legendary.wav'),
+  albumComplete: require('../../assets/sounds/album-complete.wav'),
   paste: require('../../assets/sounds/paste.wav'),
   dinoRoar: require('../../assets/sounds/dino-roar.mp3'),
   dinoScreech: require('../../assets/sounds/dino-screech.wav'),

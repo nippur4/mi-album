@@ -20,6 +20,7 @@ import { Button } from '@/components/button';
 import { ScreenHeader } from '@/components/screen-header';
 import { StickerZoomModal } from '@/components/sticker-zoom-modal';
 import { Colors, FontFamily, FontSize, RarityFrame, Radius, Spacing } from '@/constants/theme';
+import { celebrateIfCompleted } from '@/lib/album-celebration';
 import { Alert } from '@/lib/alert';
 import { errorMessage } from '@/lib/errors';
 import type { Sticker } from '@/lib/queries/albums';
@@ -69,6 +70,7 @@ export function ViewStickerView({ sticker, albumName, albumTotal }: Props) {
     }
     playPasteAnimation();
     playSfx('paste', 0.85);
+    void celebrateIfCompleted(sticker.album_id);
   }
 
   const isLegendary = sticker.rarity === 'legendary';

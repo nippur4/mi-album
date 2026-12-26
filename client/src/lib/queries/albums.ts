@@ -13,7 +13,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useSession } from '@/lib/auth';
 import { toAppError, type AppError } from '@/lib/errors';
-import { qk } from '@/lib/query-client';
+import { qk, queryClient } from '@/lib/query-client';
 import type { Database } from '@/lib/database.types';
 
 export type Album = Database['public']['Tables']['albums']['Row'];
@@ -165,6 +165,21 @@ export function useAlbumDetail(id: string | undefined) {
 // además TODOS los stickers (1001 en el álbum especial), un costo inútil ahí.
 // Si el detail ya está cacheado (venís de la vista del álbum) lo reusamos como
 // initialData: cero fetch. Si no (venís del tab Sobres), es 1 fila liviana.
+// Misma fila fuera de un componente: usa el cache si está fresco.
+export function fetchAlbumRow(id: string): Promise<Album | null> {
+  return queryClient.fetchQuery({
+    queryKey: ['albums', 'row', id] as const,
+    staleTime: 60_000,
+    queryFn: () => loadAlbumRow(id),
+  });
+}
+
+async function loadAlbumRow(id: string): Promise<Album | null> {
+  const { data, error } = await supabase.from('albums').select('*').eq('id', id).maybeSingle();
+  if (error) throw toAppError(error);
+  return (data ?? null) as Album | null;
+}
+
 export function useAlbumRow(id: string | undefined) {
   const qc = useQueryClient();
   const q = useQuery({
@@ -175,11 +190,7 @@ export function useAlbumRow(id: string | undefined) {
       const detail = qc.getQueryData<{ album: Album | null }>(qk.albums.detail(id));
       return detail?.album ?? undefined;
     },
-    queryFn: async () => {
-      const { data, error } = await supabase.from('albums').select('*').eq('id', id!).maybeSingle();
-      if (error) throw toAppError(error);
-      return (data ?? null) as Album | null;
-    },
+    queryFn: () => loadAlbumRow(id!),
   });
   return { album: q.data ?? null, isLoading: q.isLoading, refetch: q.refetch };
 }

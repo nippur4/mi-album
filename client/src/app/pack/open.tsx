@@ -20,6 +20,7 @@ import { Button } from '@/components/button';
 import { MediaBackground } from '@/components/media-background';
 import { ScreenHeader } from '@/components/screen-header';
 import { Colors, FontFamily, FontSize, RarityFrame, Radius, Spacing } from '@/constants/theme';
+import { celebrateIfCompleted } from '@/lib/album-celebration';
 import { errorMessage } from '@/lib/errors';
 import { albumNumberStart, useAlbumRow } from '@/lib/queries/albums';
 import {
@@ -277,8 +278,9 @@ export default function OpenPackScreen() {
       qc.invalidateQueries({ queryKey: ['player-album', 'sidedata', albumId] });
       qc.invalidateQueries({ queryKey: ['albums', 'progress'] });
       qc.invalidateQueries({ queryKey: ['avatars', 'unlocks'] });
-      // Pegar puede completar el álbum → logro de completado.
+      // Pegar puede completar el álbum → logro de completado + festejo.
       qc.invalidateQueries({ queryKey: ['achievements'] });
+      if (albumId) void celebrateIfCompleted(albumId);
     } catch (err: any) {
       Alert.alert('Error', errorMessage(err));
     } finally {

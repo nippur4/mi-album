@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { AlbumCompletedHost } from '@/components/album-completed-modal';
 import { DesktopHeader } from '@/components/desktop-header';
 import { useAppFonts } from '@/lib/fonts';
 import { useSession, useDeepLinkAuth, useJoinDeepLink } from '@/lib/auth';
@@ -79,6 +80,7 @@ export default function RootLayout() {
             <Stack.Screen name="paywall" />
           </Stack>
         </View>
+        <AlbumCompletedHost />
       </ProfileProvider>
       </PersistQueryClientProvider>
     </GestureHandlerRootView>

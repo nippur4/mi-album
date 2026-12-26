@@ -20,6 +20,7 @@ import { ScreenHeader } from '@/components/screen-header';
 import { StickerCell, StickerCellMissing } from '@/components/sticker-cell';
 import { ToPasteCard } from '@/components/to-paste-card';
 import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
+import { celebrateIfCompleted } from '@/lib/album-celebration';
 import { downloadAlbumPdf } from '@/lib/album-pdf';
 import { nextDownloadLabel } from '@/lib/download-limit';
 import { useSession } from '@/lib/auth';
@@ -229,6 +230,7 @@ export function UserAlbumView({ album, stickers }: Props) {
     qc.invalidateQueries({ queryKey: ['albums', 'progress'] });
     qc.invalidateQueries({ queryKey: ['avatars', 'unlocks'] });
     setJustPastedId(stickerId);
+    void celebrateIfCompleted(album.id);
   }
 
   // Compartir el álbum: cualquier jugador (no solo el owner) puede invitar a

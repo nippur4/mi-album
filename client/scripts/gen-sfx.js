@@ -16,6 +16,7 @@
 //   card-pop    pop sutil por cada figurita que aterriza
 //   sparkle     chime brillante para figuritas nuevas (rara+)
 //   legendary   fanfarria ascendente si sale épica/legendaria nueva
+//   album-complete  fanfarria larga al completar un álbum
 //   paste       "thunk" satisfactorio al pegar
 //   dino-screech  chillido de pterosaurio (tema dinosaurios: épica/legendaria)
 //
@@ -225,6 +226,22 @@ function legendary() {
   return fadeEdges(normalize(s, 0.95));
 }
 
+// Llamada de tres notas + acorde sostenido con brillo: más larga y resuelta que
+// `legendary`, que suena seguido; completar un álbum pasa pocas veces.
+function albumComplete() {
+  const s = buf(3), n = buf(3);
+  const brass = [[1, 1], [2, 0.6], [3, 0.4], [4, 0.22], [5, 0.12]];
+  [[0, 523.25], [0.14, 659.25], [0.28, 783.99]].forEach(([t, f]) => addBell(s, t, f, 0.7, 0.26, brass));
+  // Acorde final: C mayor abierto, con el bajo.
+  [130.81, 261.63, 523.25, 783.99, 1046.5, 1318.5].forEach((f, k) =>
+    addBell(s, 0.5, f, 2.4, k === 0 ? 0.34 : 0.2, brass));
+  // Cascada de campanitas sobre la cola del acorde.
+  [2093, 2637, 3136, 2637, 4186, 3136].forEach((f, k) => addBell(s, 0.75 + k * 0.13, f, 0.8, 0.09));
+  addNoise(n, 0.48, 1.4, 0.25, 0.5); highpass(n, 5500);
+  for (let i = 0; i < s.length; i++) s[i] += n[i] * 0.16;
+  return fadeEdges(normalize(s, 0.95), 12);
+}
+
 function paste() {
   const s = buf(0.2);
   addNoise(s, 0, 0.008, 0.4, 0.4); lowpass(s, 2000);
@@ -291,6 +308,7 @@ writeWav('pack-open.wav', packOpen);
 writeWav('card-pop.wav', cardPop);
 writeWav('sparkle.wav', sparkle);
 writeWav('legendary.wav', legendary);
+writeWav('album-complete.wav', albumComplete);
 writeWav('paste.wav', paste);
 writeWav('dino-screech.wav', dinoScreech);
 console.log('Listo.');
