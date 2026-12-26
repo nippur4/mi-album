@@ -2,7 +2,9 @@
 
 ## Estado del proyecto
 
-**Último build: 1.9.0 / versionCode 17** (2026-12-26, `client/builds/mi-album-1.9.0-vc17.aab`, Gradle local): PDF fiel al álbum + "Aceptar repetidas". Falta subirlo a Play, y publicar web/OTA; el próximo build necesita **versionCode ≥ 18**. Migraciones aplicadas hasta la **0085**.
+**Último build: 1.9.0 / versionCode 18** (2026-12-26, `client/builds/mi-album-1.9.0-vc18.aab`, falta subirlo a Play): PDF fiel al álbum + "Aceptar repetidas" + festejo al completar un álbum. Es el primero configurado para recibir OTA. **El vc17 no se sube.** El próximo es **versionCode 19**. Web en vivo con todo (commit `dff27cd`). Migraciones aplicadas hasta la **0085**.
+
+> **Las OTA nunca le llegaron a nadie hasta el vc17 inclusive** (descubierto 2026-12-26). Los builds locales no mandaban el header `expo-channel-name` (EAS lo inyecta solo en sus propios builds) y el canal `production` no existía; `eas update` igual decía "Published!". Arreglado: canal creado + `updates.requestHeaders` en `app.json` + el meta-data equivalente en `android/app/src/main/AndroidManifest.xml` (gitignoreado; `prebuild` lo regenera desde app.json). Rige desde el vc18. Lo que más abajo dice que "ya está desplegado por OTA" no llegó: esos cambios viajan solo dentro de los builds.
 
 Actualización anterior: 2026-10-19 (sesión de **prueba E2E de pagos**: compra real validada de punta a punta, 3 bugs encontrados y arreglados — migraciones 0080/0081/0082 — más el fix del botón "Listo" del paywall. Ver DOCS.html §5). **Release 1.9.0 / versionCode 16**: `.aab` en `client/builds/mi-album-1.9.0-vc16.aab`, buildeado local con Gradle en 3m42s y firmado con la upload key de EAS (`72:E0:3B:4C:…`) → **falta subirlo a Play**; el próximo build local necesita **versionCode ≥ 17**. Se bumpeó **solo el versionCode**, dejando `version` en 1.9.0 a propósito: la tanda es 100% JS y ya está desplegada por OTA en runtime 1.9.0, así que cambiar la versión habría partido el canal de OTA en dos. Web en vivo y verificada tras el push (commit `1a060bb`): el auto-deploy de git de Cloudflare publicó **`entry-179d7cb8…`** con la key de hCaptcha presente. Edge Function `revenuecat_webhook` redeployada. Tres OTAs publicadas en runtime 1.9.0 (fix del botón del paywall, Pro optimista, selector de álbum activo). Dos OTAs publicadas en runtime 1.8.0 (quedan atadas a esa versión; el build 1.9.0 trae el JS adentro). Migraciones aplicadas hasta la **0082** (0080 reactivación de Pro respeta `retired_at`; 0081 margen de gracia de 6h en el cron de vencidos; 0082 `cancelled` cuenta como Pro hasta `expires_at`). **Tipos regenerados** tras el push: sin cambios, las tres migraciones solo redefinen funciones con la misma firma. El `versionCode` vive en `client/android/app/build.gradle`, que está **gitignoreado, así que el número no viaja en el repo** — si se regenera `android/` vuelve a 1 y hay que re-bumpearlo. **Release 1.8.0** (anterior): commit `1691217`, versionCode 14, web verificada en vivo. Hay documentación técnica navegable en `DOCS.html` (raíz del repo) — mantenerla al día con los cambios grandes.
 
@@ -12,12 +14,19 @@ Actualización anterior: 2026-10-19 (sesión de **prueba E2E de pagos**: compra 
 
 #### Sesión 2026-12-26 — el PDF respeta el diseño del álbum (sin migraciones)
 
-Todo JS. **Falta probar en Android** y publicar (OTA + web).
+Todo JS. Publicado en web y en el versionCode 18.
 
 - El PDF pasó de "A4 crema con 3 columnas fijas" a **una página por hoja del álbum**, con su forma, color, textura, título, composición y posiciones. Decisión de Nico: faltantes como hueco con número, y sin nombres debajo de las figuritas.
 - **La descarga en web estaba rota**: `expo-print` en web ignora el `html` y hace `window.print()` (imprimía la pantalla). Ahora va por `lib/print-html.web.ts` (iframe oculto).
 - Geometría de la hoja extraída del pager a `page-config.ts` (`pageHeightFor`, `fitPageGrid`): **tocarla ahí**, la usan la app y el PDF. Las texturas salen de `patternDefs` vía `lib/texture-svg.ts`: solo admite Pattern/Path/Circle/Line.
 - Bug previo sin arreglar: la textura **"Lunas" no dibuja nada** (el segundo arco del path tiene radio 5.5, menor a media cuerda, SVG lo agranda a 7 y anula al primero).
+
+#### Sesión 2026-12-26 (parte 3) — festejo al completar un álbum (sin migraciones)
+
+- Popup global `components/album-completed-modal.tsx`, montado una vez en el layout raíz: cae la carátula, se estampa "COMPLETO", rayos, confeti y fanfarria (`album-complete.wav`, sintetizada en `gen-sfx.js`).
+- Lo dispara `celebrateIfCompleted(albumId)` (`lib/album-celebration.ts`) **después de pegar**, desde los tres lugares donde se pega: `album-user-view`, `sticker-view-mode` y `pack/open`. **Un cuarto lugar que pegue tiene que llamarla también.** Confirma contra el server, sale una vez por sesión y álbum, y nunca lanza.
+- Quien ya tenía el álbum completo no lo ve: se dispara al pegar la última.
+- Va en el **versionCode 18**.
 
 #### Sesión 2026-12-26 (parte 2) — "Aceptar repetidas" no hacía nada (migración 0085, aplicada 2026-12-26)
 
