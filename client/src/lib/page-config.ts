@@ -1,6 +1,7 @@
 // Configuración de hojas del álbum: paleta de colores + layouts disponibles,
 // helpers de build y persistencia.
 
+import { Layout, Spacing } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 
 export interface PageColor {
@@ -356,6 +357,45 @@ export function buildPages(
   }
 
   return pages;
+}
+
+// ---- Geometría de la hoja ----
+// La comparten el pager (app) y el PDF descargable (album-pdf-html.ts): vive
+// acá para que las dos versiones de la hoja no puedan divergir.
+
+// Alto de la hoja para un ancho dado. Es FIJO para todas las composiciones: lo
+// define la grilla clásica 3×4 y cada layout ajusta sus celdas a ese espacio.
+export function pageHeightFor(pageWidth: number): number {
+  const innerWidth = pageWidth - 2 * Spacing.screenX;
+  const defaultCellWidth = (innerWidth - 2 * Spacing.gridGap) / 3;
+  const defaultCellHeight = defaultCellWidth / Layout.gridCellAspect;
+  return defaultCellHeight * 4 + Spacing.gridGap * 3 + Spacing.md * 2;
+}
+
+// Tamaño de celda que hace entrar la grilla de la hoja. titleHeight = alto
+// total que ocupa el título con su margen (0 si no hay).
+export function fitPageGrid(
+  page: Pick<BuiltPage, 'layout' | 'orientation' | 'cellAspectKey'>,
+  pageWidth: number,
+  pageHeight: number,
+  titleHeight: number,
+): { cellW: number; aspect: number; gridW: number } {
+  const { layout, orientation } = page;
+  // Portrait: la proporción configurada de la hoja (clásica 0.82, carta 2:3,
+  // cuadrada 1:1). Landscape: invertida. La hoja mantiene su tamaño fijo:
+  // si el grid no entra, se achican las celdas.
+  const baseAspect = resolveCellAspect(page.cellAspectKey);
+  const aspect = orientation === 'landscape' ? 1 / baseAspect : baseAspect;
+  const SAFETY_MARGIN = 4;
+  const innerWidth = pageWidth - 2 * Spacing.screenX;
+  const availW = innerWidth - Spacing.gridGap * (layout.cols - 1) - SAFETY_MARGIN;
+  const availH = pageHeight - Spacing.md * 2 - Spacing.gridGap * (layout.rows - 1) - titleHeight;
+  let cellW = Math.floor(availW / layout.cols);
+  if ((cellW / aspect) * layout.rows > availH) {
+    const cellH = Math.floor(availH / layout.rows);
+    cellW = Math.floor(cellH * aspect);
+  }
+  return { cellW, aspect, gridW: cellW * layout.cols + Spacing.gridGap * (layout.cols - 1) };
 }
 
 export async function updateAlbumPages(

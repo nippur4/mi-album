@@ -12,15 +12,16 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 
-import { Colors, FontFamily, FontSize, Layout, Radius, Spacing } from '@/constants/theme';
+import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
 import {
   buildPages,
   DEFAULT_CELL_ASPECT,
   DEFAULT_PAGE_COLOR,
   DEFAULT_PAGE_LAYOUT,
   DEFAULT_PAGE_TEXTURE,
+  fitPageGrid,
   NO_PAGE_OVERRIDES,
-  resolveCellAspect,
+  pageHeightFor,
   resolveColor,
   resolveTitleColor,
   resolveTitleSize,
@@ -86,10 +87,7 @@ export function AlbumPager({
   const [wrapWidth, setWrapWidth] = useState<number | null>(null);
 
   const pageWidth = (wrapWidth ?? screenWidth - 2 * Spacing.screenX) + 2 * Spacing.screenX;
-  const innerWidth = pageWidth - 2 * Spacing.screenX;
-  const defaultCellWidth = (innerWidth - 2 * Spacing.gridGap) / 3;
-  const defaultCellHeight = defaultCellWidth / Layout.gridCellAspect;
-  const pageHeight = defaultCellHeight * 4 + Spacing.gridGap * 3 + Spacing.md * 2;
+  const pageHeight = pageHeightFor(pageWidth);
 
   const pages: BuiltPage[] = useMemo(
     () =>
@@ -210,7 +208,6 @@ export function AlbumPager({
                   position={position}
                   pageWidth={pageWidth}
                   pageHeight={pageHeight}
-                  innerWidth={innerWidth}
                   page={page}
                   renderCell={renderCell}
                   onEditPage={onEditPage}
@@ -229,7 +226,6 @@ interface AnimatedPageProps {
   position: SharedValue<number>;
   pageWidth: number;
   pageHeight: number;
-  innerWidth: number;
   page: BuiltPage;
   renderCell: (number: number, cellStyle: ViewStyle) => ReactNode;
   onEditPage?: (pageIndex: number) => void;
@@ -240,12 +236,11 @@ function AnimatedPage({
   position,
   pageWidth,
   pageHeight,
-  innerWidth,
   page,
   renderCell,
   onEditPage,
 }: AnimatedPageProps) {
-  const { layout, numbers, colorKey, orientation, title } = page;
+  const { layout, numbers, colorKey, title } = page;
   const bg = resolveColor(colorKey);
   // El título puede envolver hasta 2 renglones, así que el alto reservado se
   // MIDE (onLayout) en vez de asumir un renglón. Primer frame: estimación de
@@ -254,21 +249,7 @@ function AnimatedPage({
   const [measuredTitleH, setMeasuredTitleH] = useState<number | null>(null);
   const titleHeight = title ? (measuredTitleH ?? titleSize.lineHeight) + 6 : 0;
 
-  // Portrait: la proporción configurada de la hoja (clásica 0.82, carta 2:3,
-  // cuadrada 1:1). Landscape: invertida. La hoja mantiene su tamaño fijo:
-  // la lógica de fit de abajo achica las celdas si el grid no entra.
-  const baseAspect = resolveCellAspect(page.cellAspectKey);
-  const aspect = orientation === 'landscape' ? 1 / baseAspect : baseAspect;
-  const SAFETY_MARGIN = 4;
-  const availW = innerWidth - Spacing.gridGap * (layout.cols - 1) - SAFETY_MARGIN;
-  const availH = pageHeight - Spacing.md * 2 - Spacing.gridGap * (layout.rows - 1) - titleHeight;
-  let cellW = Math.floor(availW / layout.cols);
-  const cellHfromW = cellW / aspect;
-  if (cellHfromW * layout.rows > availH) {
-    const cellH = Math.floor(availH / layout.rows);
-    cellW = Math.floor(cellH * aspect);
-  }
-  const gridW = cellW * layout.cols + Spacing.gridGap * (layout.cols - 1);
+  const { cellW, aspect, gridW } = fitPageGrid(page, pageWidth, pageHeight, titleHeight);
 
   // Distancia al centro virtual. -1 = página a la izquierda (saliendo / por
   // entrar desde der), 0 = centrada, 1 = página a la derecha.

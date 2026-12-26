@@ -25,6 +25,8 @@ import {
   userMatches,
   type TradeSearch,
 } from '@/lib/trade-filter';
+import { errorMessage } from '@/lib/errors';
+import { queryClient } from '@/lib/query-client';
 import { useDesktopCap } from '@/lib/use-is-desktop';
 
 type Tab = 'repes' | 'matches';
@@ -188,6 +190,20 @@ export default function TradeMatchesScreen() {
         </View>
 
         <ScrollView contentContainerStyle={[styles.scroll, desktopCap]}>
+          {/* Arriba de todo y en las dos solapas: al final de la lista no la
+              encontraba nadie. */}
+          <TradePrefsSection
+            albumId={albumId!}
+            tradeWhenComplete={tradeWhenComplete}
+            acceptOwned={acceptOwned}
+            isComplete={isComplete}
+            onSaved={() => {
+              refetchSide();
+              // Las preferencias cambian qué coincidencias devuelve el server.
+              queryClient.invalidateQueries({ queryKey: ['trades', 'matches', albumId] });
+            }}
+          />
+
           {tab === 'repes' ? (
             tradables.length === 0 ? (
               <EmptyState
@@ -234,7 +250,11 @@ export default function TradeMatchesScreen() {
           ) : matches.length === 0 ? (
             <EmptyState
               title="Todavía no hay coincidencias."
-              body="Cuando otros usuarios tengan lo que te falta y vos lo que ellos buscan, aparecen acá."
+              body={
+                acceptOwned
+                  ? 'Cuando otros usuarios tengan figuritas para darte y vos lo que ellos buscan, aparecen acá.'
+                  : 'Cuando otros usuarios tengan lo que te falta y vos lo que ellos buscan, aparecen acá. Para ver más opciones, activá "Aceptar repetidas".'
+              }
             />
           ) : (
             <View style={{ gap: Spacing.md }}>
@@ -317,14 +337,6 @@ export default function TradeMatchesScreen() {
               )}
             </View>
           )}
-
-          <TradePrefsSection
-            albumId={albumId!}
-            tradeWhenComplete={tradeWhenComplete}
-            acceptOwned={acceptOwned}
-            isComplete={isComplete}
-            onSaved={refetchSide}
-          />
         </ScrollView>
       </View>
     </SafeAreaView>
@@ -332,7 +344,8 @@ export default function TradeMatchesScreen() {
 }
 
 // Settings de cambio del jugador para ESTE álbum (por-usuario-por-álbum),
-// default off. El lugar más intuitivo para definirlas es acá, en CAMBIOS.
+// default off. "Seguir cambiando" solo tiene efecto con el álbum completo, así
+// que aparece recién ahí (o si ya estaba activada, para poder apagarla).
 function TradePrefsSection({
   albumId,
   tradeWhenComplete,
@@ -349,6 +362,7 @@ function TradePrefsSection({
   const [twc, setTwc] = useState(tradeWhenComplete);
   const [ao, setAo] = useState(acceptOwned);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // Sincronizar si cambia el server (refetch tras guardar / entrar).
   useEffect(() => { setTwc(tradeWhenComplete); setAo(acceptOwned); }, [tradeWhenComplete, acceptOwned]);
@@ -357,10 +371,12 @@ function TradePrefsSection({
     const prevTwc = twc, prevAo = ao;
     setTwc(nextTwc); setAo(nextAo);
     setBusy(true);
-    const { error } = await setTradePrefs(albumId, nextTwc, nextAo);
+    setError(null);
+    const { error: rpcErr } = await setTradePrefs(albumId, nextTwc, nextAo);
     setBusy(false);
-    if (error) {
+    if (rpcErr) {
       setTwc(prevTwc); setAo(prevAo);
+      setError(errorMessage(rpcErr));
       return;
     }
     onSaved();
@@ -368,45 +384,60 @@ function TradePrefsSection({
 
   return (
     <View style={styles.prefs}>
-      <Text style={styles.prefsLabel}>MIS PREFERENCIAS DE CAMBIO</Text>
-
-      <View style={styles.prefRow}>
-        <View style={styles.prefText}>
-          <Text style={styles.prefTitle}>Seguir cambiando con álbum completo</Text>
-          <Text style={styles.prefHint}>
-            Al completar no recibís sobres nuevos, pero podés cambiar tus repes para ayudar a un amigo.
-          </Text>
-        </View>
-        <Switch
+      <PrefRow
+        title="Aceptar repetidas"
+        hint="Recibí en un cambio figuritas que ya tenés. Vas a ver más coincidencias."
+        value={ao}
+        disabled={busy}
+        onChange={(v) => save(twc, v)}
+      />
+      {(isComplete || twc) && (
+        <PrefRow
+          title="Seguir cambiando con álbum completo"
+          hint="Ya no recibís sobres, pero podés usar tus repes para ayudar a otros."
           value={twc}
-          onValueChange={(v) => save(v, ao)}
           disabled={busy}
-          trackColor={{ true: Colors.green, false: Colors.paper3 }}
-          thumbColor={twc ? Colors.paper : Colors.paper2}
+          onChange={(v) => save(v, ao)}
         />
-      </View>
-
-      <View style={styles.prefRow}>
-        <View style={styles.prefText}>
-          <Text style={styles.prefTitle}>Aceptar figuritas que ya tengo</Text>
-          <Text style={styles.prefHint}>
-            Permití recibir en un cambio una figurita repetida (hace falta para ayudar cuando completaste).
-          </Text>
-        </View>
-        <Switch
-          value={ao}
-          onValueChange={(v) => save(twc, v)}
-          disabled={busy}
-          trackColor={{ true: Colors.green, false: Colors.paper3 }}
-          thumbColor={ao ? Colors.paper : Colors.paper2}
-        />
-      </View>
+      )}
 
       {isComplete && twc && !ao && (
         <Text style={styles.prefWarn}>
-          Para ayudar con tus repes necesitás también &quot;Aceptar figuritas que ya tengo&quot;.
+          Para ayudar con tus repes necesitás también &quot;Aceptar repetidas&quot;.
         </Text>
       )}
+      {error && <Text style={styles.prefError}>{error}</Text>}
+    </View>
+  );
+}
+
+function PrefRow({
+  title,
+  hint,
+  value,
+  disabled,
+  onChange,
+}: {
+  title: string;
+  hint: string;
+  value: boolean;
+  disabled: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <View style={styles.prefRow}>
+      <View style={styles.prefText}>
+        <Text style={styles.prefTitle}>{title}</Text>
+        <Text style={styles.prefHint}>{hint}</Text>
+      </View>
+      <Switch
+        value={value}
+        onValueChange={onChange}
+        disabled={disabled}
+        accessibilityLabel={title}
+        trackColor={{ true: Colors.green, false: Colors.paper3 }}
+        thumbColor={value ? Colors.paper : Colors.paper2}
+      />
     </View>
   );
 }
@@ -479,17 +510,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   prefs: {
-    marginTop: Spacing.xl,
-    paddingTop: Spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
+    backgroundColor: Colors.paper2,
+    borderRadius: Radius.card,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: Spacing.md,
     gap: Spacing.md,
-  },
-  prefsLabel: {
-    fontFamily: FontFamily.mono,
-    fontSize: FontSize.monoLabelSmall,
-    color: Colors.muted,
-    letterSpacing: 1.5,
   },
   prefRow: {
     flexDirection: 'row',
@@ -513,6 +539,11 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.body,
     fontSize: FontSize.caption,
     color: Colors.amberWarn,
+  },
+  prefError: {
+    fontFamily: FontFamily.body,
+    fontSize: FontSize.caption,
+    color: Colors.red,
   },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   subhead: {

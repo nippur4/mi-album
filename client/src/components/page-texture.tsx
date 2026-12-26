@@ -2,6 +2,11 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, Line, Path, Pattern, Rect } from 'react-native-svg';
 
+// El stroke / fill de cada figura ya viene saturado; la opacidad del <Rect>
+// contenedor controla la intensidad final visible.
+export const TEXTURE_COLOR = 'rgba(0,0,0,0.9)';
+export const TEXTURE_OPACITY = 0.18;
+
 interface Props {
   texture: string;
   // Opacidad de la textura. Subimos el default a 0.18 para que se note bien
@@ -19,14 +24,11 @@ interface Props {
 // El tamaño se mide con onLayout y se pasa en píxeles exactos: en web los
 // porcentajes sobre <svg>/<rect> resolvían contra el tamaño intrínseco
 // default (300×150) y la textura cubría solo un parche de la hoja.
-export function PageTexture({ texture, opacity = 0.18 }: Props) {
+export function PageTexture({ texture, opacity = TEXTURE_OPACITY }: Props) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
 
   if (texture === 'none') return null;
 
-  // El stroke / fill de cada figura ya viene saturado; la opacidad del
-  // <Rect> contenedor controla la intensidad final visible.
-  const color = 'rgba(0,0,0,0.9)';
   // Id único por textura: en web todos los SVG comparten documento y un id
   // repetido ("tex") puede resolver al pattern de OTRO svg montado antes.
   const patternId = `tex-${texture}`;
@@ -41,7 +43,7 @@ export function PageTexture({ texture, opacity = 0.18 }: Props) {
     >
       {size && size.w > 0 && size.h > 0 && (
         <Svg width={size.w} height={size.h}>
-          <Defs>{patternDefs(texture, color, patternId)}</Defs>
+          <Defs>{patternDefs(texture, TEXTURE_COLOR, patternId)}</Defs>
           <Rect
             x="0"
             y="0"
@@ -56,7 +58,10 @@ export function PageTexture({ texture, opacity = 0.18 }: Props) {
   );
 }
 
-function patternDefs(texture: string, color: string, id: string) {
+// Exportada: lib/texture-svg.ts recorre estos elementos para dibujar la misma
+// textura en el PDF. Por eso solo admite Pattern/Path/Circle/Line planos (sin
+// componentes propios ni hooks adentro).
+export function patternDefs(texture: string, color: string, id: string) {
   switch (texture) {
     case 'dots':
       return (
