@@ -8,12 +8,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/avatar';
 import { AvatarPickerModal } from '@/components/avatar-picker-modal';
 import { Button } from '@/components/button';
+import { CountBadge } from '@/components/count-badge';
 import { DeleteAccountModal } from '@/components/delete-account-modal';
 import { EditNameModal } from '@/components/edit-name-modal';
 import { StatusBadge } from '@/components/status-badge';
 import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
 import { signOut, useSession } from '@/lib/auth';
-import { useIsAdmin } from '@/lib/queries/admin';
+import { useAdminPending, useIsAdmin } from '@/lib/queries/admin';
 import { useIsPro } from '@/lib/queries/subscriptions';
 import { updateAvatar, useMyProfile } from '@/lib/queries/profile';
 import { useIsDesktop } from '@/lib/use-is-desktop';
@@ -25,6 +26,7 @@ export default function ProfileTab() {
   const { session } = useSession();
   const { profile, refetch } = useMyProfile();
   const { isAdmin } = useIsAdmin();
+  const { total: adminPending } = useAdminPending();
   const { isPro } = useIsPro();
   const [editingName, setEditingName] = useState(false);
   const [pickingAvatar, setPickingAvatar] = useState(false);
@@ -115,6 +117,7 @@ export default function ProfileTab() {
           >
             <Feather name="shield" size={18} color={Colors.ink} />
             <Text style={styles.adminLabel}>Panel admin</Text>
+            <CountBadge count={adminPending} />
             <Feather name="chevron-right" size={20} color={Colors.muted} />
           </Pressable>
         )}

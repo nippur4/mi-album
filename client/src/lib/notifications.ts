@@ -21,6 +21,7 @@ import { useRouter } from 'expo-router';
 
 import { supabase } from '@/lib/supabase';
 import { useSession } from '@/lib/auth';
+import { queryClient } from '@/lib/query-client';
 
 // Configuración global del handler para notifs que llegan con la app abierta.
 // Sin esto, iOS silencia el banner cuando la app está en foreground.
@@ -102,17 +103,34 @@ export function useNotificationTapResponder() {
   useEffect(() => {
     if (Platform.OS === 'web') return;
 
+    // Tab Cambios en la solapa y sección donde está la oferta.
+    function openOffer(offer: string, side: 'received' | 'sent', section: 'open' | 'done' | 'closed') {
+      queryClient.invalidateQueries({ queryKey: ['trades', 'offers'] });
+      router.navigate({ pathname: '/trades', params: { offer, side, section } });
+    }
+
     function handle(response: Notifications.NotificationResponse) {
       const data = response.notification.request.content.data as any;
       if (!data || typeof data !== 'object') return;
 
       switch (data.kind) {
         case 'trade_received':
+          openOffer(data.offer_id, 'received', 'open');
+          return;
         case 'trade_accepted':
+          openOffer(data.offer_id, 'sent', 'done');
+          return;
         case 'trade_rejected':
-          if (data.album_id) {
-            router.push(`/trade/matches?albumId=${data.album_id}`);
-          }
+          openOffer(data.offer_id, 'sent', 'closed');
+          return;
+        // Avisos para admins (migración 0092).
+        case 'admin_report':
+          queryClient.invalidateQueries({ queryKey: ['admin'] });
+          router.push('/admin/reports' as any);
+          return;
+        case 'admin_public_request':
+          queryClient.invalidateQueries({ queryKey: ['admin'] });
+          router.push('/admin/public' as any);
           return;
         case 'daily_ready':
           if (data.album_id) {

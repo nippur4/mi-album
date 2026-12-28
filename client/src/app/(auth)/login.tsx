@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -10,6 +10,7 @@ import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme
 import { GOOGLE_SUPPORTED, signInWithGoogle, signInWithMagicLink } from '@/lib/auth';
 import { CAPTCHA_ENABLED, type CaptchaHandle } from '@/lib/captcha';
 import { openPrivacyPolicy } from '@/lib/legal';
+import { peekPendingJoin } from '@/lib/pending-join';
 
 type Status = 'idle' | 'sending' | 'sent' | 'error' | 'google';
 
@@ -18,6 +19,11 @@ export default function Login() {
   const [status, setStatus] = useState<Status>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const captchaRef = useRef<CaptchaHandle>(null);
+  // Código de la invitación con la que llegó, si vino por un link.
+  const [inviteCode, setInviteCode] = useState<string | null>(null);
+  useEffect(() => {
+    peekPendingJoin().then(setInviteCode);
+  }, []);
 
   const trimmed = email.trim();
   const canSubmit = trimmed.length > 0 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
@@ -83,6 +89,16 @@ export default function Login() {
           <Text style={styles.kicker}>Mi álbum de</Text>
           <Text style={styles.title}>FIGURITAS</Text>
         </View>
+
+        {inviteCode && (
+          <View style={styles.invite}>
+            <Text style={styles.inviteTitle}>Te invitaron a un álbum</Text>
+            <Text style={styles.inviteBody}>
+              Entrá y te sumamos. Si abrís el mail en otro dispositivo, poné este código en
+              Inicio: <Text style={styles.inviteCode}>{inviteCode}</Text>
+            </Text>
+          </View>
+        )}
 
         {status === 'sent' ? (
           <View style={styles.sentBlock}>
@@ -223,6 +239,33 @@ const styles = StyleSheet.create({
   },
   form: {
     gap: Spacing.md,
+  },
+  invite: {
+    backgroundColor: Colors.paper2,
+    borderRadius: Radius.card,
+    borderWidth: 1,
+    borderColor: Colors.gold,
+    padding: Spacing.md,
+    marginVertical: Spacing.md,
+    gap: Spacing.xs,
+  },
+  inviteTitle: {
+    fontFamily: FontFamily.body,
+    fontSize: FontSize.body,
+    fontWeight: '800',
+    color: Colors.ink,
+    textAlign: 'center',
+  },
+  inviteBody: {
+    fontFamily: FontFamily.body,
+    fontSize: FontSize.bodySmall,
+    color: Colors.inkSoft,
+    textAlign: 'center',
+  },
+  inviteCode: {
+    fontFamily: FontFamily.mono,
+    fontWeight: '700',
+    color: Colors.ink,
   },
   googleBtn: {
     flexDirection: 'row',

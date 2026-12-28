@@ -1,4 +1,5 @@
 import Feather from '@expo/vector-icons/Feather';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -11,6 +12,7 @@ import { EmptyState } from '@/components/empty-state';
 import { HeaderAvatar } from '@/components/header-avatar';
 import { JoinCodeInput } from '@/components/join-code-input';
 import { PublicAlbumCard } from '@/components/public-album-card';
+import { TodayCard } from '@/components/today-card';
 import { Colors, FontFamily, FontSize, Spacing } from '@/constants/theme';
 import { useSession } from '@/lib/auth';
 import { unhideAlbumByPlayer, useAlbumsProgress } from '@/lib/queries/albums';
@@ -23,7 +25,9 @@ import { openPrivacyPolicy } from '@/lib/legal';
 
 export default function HomeTab() {
   const router = useRouter();
+  const qc = useQueryClient();
   const scrollRef = useRef<ScrollView>(null);
+  const joinY = useRef(0);
   const [kbHeight, setKbHeight] = useState(0);
 
   // Padding dinámico al final del scroll para que el JoinCodeInput pueda
@@ -50,6 +54,7 @@ export default function HomeTab() {
     joined: joinedAll,
     publics,
     refetch: refetchHome,
+    isLoading: homeLoading,
     isRefetching,
   } = useHomeBundle();
 
@@ -68,10 +73,18 @@ export default function HomeTab() {
   const refreshAll = useCallback(() => {
     refetchHome();
     refetchProgress();
-  }, [refetchHome, refetchProgress]);
+    // "Para hacer hoy".
+    qc.invalidateQueries({ queryKey: ['packs-tab'] });
+    qc.invalidateQueries({ queryKey: ['trades', 'offers'] });
+  }, [refetchHome, refetchProgress, qc]);
 
   // Al recuperar foco solo refetchea si el data está stale.
-  useFocusRefetchStale(['home-bundle'], ['albums', 'progress']);
+  useFocusRefetchStale(
+    ['home-bundle'],
+    ['albums', 'progress'],
+    ['packs-tab'],
+    ['trades', 'offers'],
+  );
 
   // "Donde jugás" incluye TODO álbum donde el caller tiene membership —
   // también los propios que se joineó como jugador (Fase 10). En esos casos
@@ -110,40 +123,28 @@ export default function HomeTab() {
           <HeaderAvatar size={48} />
         </View>
 
-        {/* Álbumes públicos */}
-        {publics.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.sectionHead}>
-              <Text style={styles.sectionLabel}>Álbumes públicos</Text>
-              <Text style={styles.sectionTag}>CURADOS</Text>
-            </View>
-            <FlatList
-              data={publics}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              keyExtractor={(a) => a.id}
-              renderItem={({ item }) => {
-                // Con membership el progreso viene del map; sin membership
-                // siempre fue 0 — fallback local, ya no se consulta al server.
-                const p = progressMap[item.id];
-                return (
-                  <PublicAlbumCard
-                    album={item}
-                    progress={p ? p.my_pasted_count / Math.max(1, p.total_stickers) : 0}
-                    counter={
-                      p
-                        ? { current: p.my_pasted_count, total: p.total_stickers }
-                        : { current: 0, total: item.total_stickers }
-                    }
-                    onPress={() => router.push(`/album/${item.id}`)}
-                  />
-                );
-              }}
-              contentContainerStyle={styles.carouselContent}
-              ItemSeparatorComponent={() => <View style={{ width: Spacing.md }} />}
-            />
-          </View>
-        )}
+        <TodayCard />
+
+        {/* Arriba de los álbumes: es lo que necesita quien recién llega con un
+            código. En desktop se capea a ancho mobile. */}
+        <View
+          style={isDesktop && styles.actionsDesktop}
+          onLayout={(e) => {
+            joinY.current = e.nativeEvent.layout.y;
+          }}
+        >
+          <JoinCodeInput
+            onJoined={(albumId) => router.push(`/album/${albumId}`)}
+            onInputFocus={() => {
+              // Esperamos a que el teclado termine de aparecer (~300ms) para
+              // que el layout ya esté recortado.
+              setTimeout(
+                () => scrollRef.current?.scrollTo({ y: Math.max(0, joinY.current - 80), animated: true }),
+                350,
+              );
+            }}
+          />
+        </View>
 
         {/* Split de joined en "en curso" vs "completados" (100% pegado).
             Usamos el progressMap; si aún no llegó, tratamos como en curso. */}
@@ -222,11 +223,15 @@ export default function HomeTab() {
                 </View>
               )}
 
-              {inProgress.length === 0 && completed.length === 0 && !showHidden && (
+              {inProgress.length === 0 && completed.length === 0 && !showHidden && !homeLoading && (
                 <EmptyState
                   style={styles.empty}
                   title="Todavía no estás jugando ningún álbum."
-                  body="Unite con un código abajo o explorá los álbumes públicos."
+                  body={
+                    publics.length > 0
+                      ? 'Poné arriba el código que te pasaron o elegí un álbum público acá abajo.'
+                      : 'Poné arriba el código que te pasaron.'
+                  }
                 />
               )}
             </>
@@ -252,19 +257,42 @@ export default function HomeTab() {
           </Pressable>
         )}
 
-        {/* En desktop el bloque de acciones se capea a ancho mobile centrado —
-            un input de código de 1000px de ancho no tiene sentido. */}
-        <View style={isDesktop ? styles.actionsDesktop : styles.actionsMobile}>
-          <JoinCodeInput
-            onJoined={(albumId) => router.push(`/album/${albumId}`)}
-            onInputFocus={() => {
-              // Esperamos a que el teclado termine de aparecer (~300ms en iOS y
-              // ~250ms en Android) antes de scrollear, así el layout ya se
-              // recortó y scrollToEnd nos deja el input arriba del teclado.
-              setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 350);
-            }}
-          />
+        {/* Álbumes públicos */}
+        {publics.length > 0 && (
+          <View style={styles.section}>
+            <View style={styles.sectionHead}>
+              <Text style={styles.sectionLabel}>Álbumes públicos</Text>
+              <Text style={styles.sectionTag}>CURADOS</Text>
+            </View>
+            <FlatList
+              data={publics}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyExtractor={(a) => a.id}
+              renderItem={({ item }) => {
+                // Con membership el progreso viene del map; sin membership
+                // siempre fue 0 — fallback local, ya no se consulta al server.
+                const p = progressMap[item.id];
+                return (
+                  <PublicAlbumCard
+                    album={item}
+                    progress={p ? p.my_pasted_count / Math.max(1, p.total_stickers) : 0}
+                    counter={
+                      p
+                        ? { current: p.my_pasted_count, total: p.total_stickers }
+                        : { current: 0, total: item.total_stickers }
+                    }
+                    onPress={() => router.push(`/album/${item.id}`)}
+                  />
+                );
+              }}
+              contentContainerStyle={styles.carouselContent}
+              ItemSeparatorComponent={() => <View style={{ width: Spacing.md }} />}
+            />
+          </View>
+        )}
 
+        <View style={isDesktop && styles.actionsDesktop}>
           <Button label="Crear álbum nuevo" variant="outline" onPress={() => router.push('/album/new')} />
         </View>
 
@@ -346,13 +374,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     maxWidth: 360,
   },
-  // El wrapper mantiene el mismo gap que el scroll para que en mobile el
-  // espaciado entre input y botón no cambie respecto a cuando eran hermanos.
-  actionsMobile: {
-    gap: Spacing.xl,
-  },
   actionsDesktop: {
-    gap: Spacing.xl,
     maxWidth: 480,
     width: '100%',
     alignSelf: 'center',

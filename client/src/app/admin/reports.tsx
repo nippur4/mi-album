@@ -10,7 +10,7 @@ import { resolveAlbumReports, useAdminReports, type AdminReportRow } from '@/lib
 import { useFocusRefetchStale } from '@/lib/use-focus-refetch';
 
 // Álbumes reportados por usuarios: motivo + detalle de cada reporte + acciones
-// (ver / bloquear / eliminar / descartar los reports).
+// (ver / bloquear / eliminar / descartar los reportes).
 export default function AdminReportsScreen() {
   const { reports, isLoading, isRefetching, error, refetch } = useAdminReports();
 
@@ -18,15 +18,15 @@ export default function AdminReportsScreen() {
 
   return (
     <AdminListScreen
-      title="Reports"
-      intro="Álbumes reportados por los usuarios. Revisá el motivo, moderá si corresponde, y descartá los reports cuando ya los resolviste."
+      title="Reportes"
+      intro="Álbumes reportados por los usuarios. Revisá el motivo, moderá si corresponde, y descartá los reportes cuando ya los resolviste."
       error={error}
       loading={isLoading && reports.length === 0}
       refreshing={isRefetching}
       onRefresh={refetch}
       items={reports}
       empty={{
-        title: 'No hay reports pendientes. 🎉',
+        title: 'No hay reportes pendientes. 🎉',
         body: 'Cuando alguien reporte un álbum, aparece acá.',
       }}
       renderItem={(r) => <ReportCard key={r.album_id} row={r} onChanged={refetch} />}
@@ -81,7 +81,7 @@ function ReportCard({ row, onChanged }: { row: AdminReportRow; onChanged: () => 
         style={({ pressed }) => [styles.resolveBtn, pressed && { opacity: 0.6 }]}
       >
         <Text style={styles.resolveText}>
-          {resolving ? '...' : 'Descartar reports (ya resuelto)'}
+          {resolving ? '...' : 'Descartar reportes (ya resuelto)'}
         </Text>
       </Pressable>
     </AdminAlbumCard>

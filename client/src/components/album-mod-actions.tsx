@@ -12,16 +12,20 @@ interface Props {
   albumId: string;
   blocked: boolean;
   onChanged: () => void;
+  // Tras eliminar; sin esto se llama a onChanged.
+  onDeleted?: () => void;
+  // La pantalla de revisión ya es "Ver álbum".
+  hideView?: boolean;
 }
 
-// Acciones de moderación de un álbum, compartidas por Reports y Moderar:
-//   - Ver: abre el álbum para revisar el contenido.
+// Acciones de moderación de un álbum, compartidas por Reportes, Moderar y Revisar:
+//   - Ver: abre la revisión del álbum, con todas las figuritas.
 //   - Bloquear / Desbloquear: reversible (lo saca del carrusel + frena joins).
 //   - Eliminar: borrado definitivo. Confirmación FUERTE — hay que escribir la
 //     palabra "eliminar" (no basta un doble tap). Los álbumes especiales
 //     curados NO se pueden eliminar: el botón no aparece y el server igual lo
 //     rechaza (P0201).
-export function AlbumModActions({ albumId, blocked, onChanged }: Props) {
+export function AlbumModActions({ albumId, blocked, onChanged, onDeleted, hideView }: Props) {
   const router = useRouter();
   const isProtected = PROTECTED_ALBUM_IDS.has(albumId);
   const [busy, setBusy] = useState(false);
@@ -53,7 +57,7 @@ export function AlbumModActions({ albumId, blocked, onChanged }: Props) {
       setError(errorMessage(e));
       return;
     }
-    onChanged();
+    (onDeleted ?? onChanged)();
   }
 
   function openConfirm() {
@@ -67,13 +71,15 @@ export function AlbumModActions({ albumId, blocked, onChanged }: Props) {
       {error && <Text style={styles.error}>{error}</Text>}
 
       <View style={styles.row}>
-        <Pressable
-          onPress={() => router.push(`/album/${albumId}` as any)}
-          disabled={busy}
-          style={({ pressed }) => [styles.btn, pressed && { opacity: 0.6 }]}
-        >
-          <Text style={styles.btnText}>Ver álbum</Text>
-        </Pressable>
+        {!hideView && (
+          <Pressable
+            onPress={() => router.push(`/admin/album/${albumId}` as any)}
+            disabled={busy}
+            style={({ pressed }) => [styles.btn, pressed && { opacity: 0.6 }]}
+          >
+            <Text style={styles.btnText}>Ver álbum</Text>
+          </Pressable>
+        )}
         <Pressable
           onPress={doBlock}
           disabled={busy}

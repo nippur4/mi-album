@@ -136,7 +136,14 @@ export default function PacksTab() {
                       pack_thumb_key: row.pack_thumb_key,
                     }}
                     status={row.daily}
-                    onClaimed={() => refetch()}
+                    onClaimed={() => {
+                      // Se refresca igual, por si vuelve sin abrirlo.
+                      refetch();
+                      qc.invalidateQueries({
+                        queryKey: ['player-album', 'sidedata', row.album_id],
+                      });
+                      router.push(`/pack/open?albumId=${row.album_id}`);
+                    }}
                     adAvailable={
                       !!adSummary &&
                       adSummary.albumIds.has(row.album_id) &&

@@ -2,7 +2,7 @@
 
 ## Estado del proyecto
 
-**Último build: 1.9.0 / versionCode 19** (2026-12-26, `client/builds/mi-album-1.9.0-vc19.aab`, generado; lo sube Nico a Play): seguir cambiando con álbum completo, coincidencias y cupo en el selector, favoritos, compartir unificado, PDF arriba del álbum, seguridad e índices. Mismo `version` que el vc18 a propósito: sin cambios nativos, una OTA sirve para los dos. El próximo es **versionCode 20**. Web en vivo con todo (commit `e50addd`). Migraciones aplicadas hasta la **0091**.
+**Último build: 1.9.0 / versionCode 19** (2026-12-26, `client/builds/mi-album-1.9.0-vc19.aab`, generado; lo sube Nico a Play): seguir cambiando con álbum completo, coincidencias y cupo en el selector, favoritos, compartir unificado, PDF arriba del álbum, seguridad e índices. Mismo `version` que el vc18 a propósito: sin cambios nativos, una OTA sirve para los dos. El próximo es **versionCode 20**. Web en vivo con todo (commit `e50addd`). Migraciones aplicadas hasta la **0092**.
 
 > **Las OTA nunca le llegaron a nadie hasta el vc17 inclusive** (descubierto 2026-12-26). Los builds locales no mandaban el header `expo-channel-name` (EAS lo inyecta solo en sus propios builds) y el canal `production` no existía; `eas update` igual decía "Published!". Arreglado: canal creado + `updates.requestHeaders` en `app.json` + el meta-data equivalente en `android/app/src/main/AndroidManifest.xml` (gitignoreado; `prebuild` lo regenera desde app.json). Rige desde el vc18. Lo que más abajo dice que "ya está desplegado por OTA" no llegó: esos cambios viajan solo dentro de los builds.
 
@@ -11,6 +11,17 @@ Actualización anterior: 2026-10-19 (sesión de **prueba E2E de pagos**: compra 
 > **Regenerar los tipos después de CADA `db push`.** El 2026-10-02 se descubrió que estaban sin regenerar desde la 0073: faltaban las columnas de 0074 (`public_requested_at`, `public_request_note`, `blocked_at`) y las 6 RPCs de 0074/0075. Eso había dejado **deuda de `as any`** repartida: 8 casts `(supabase.rpc as any)` y 25 `(album as any)` puestos "hasta regenerar tipos" que ya no hacían falta. Todos eliminados (son cambios puramente de tipos — emiten el mismo JS).
 
 > **Sobre diario: se evaluó y se DESCARTÓ pasarlo a ventana fija** (2026-10-01). La propuesta era renovar a las 00:00 ART perdiendo el día si no reclamabas, en vez del cooldown rodante actual. Se revirtió por decisión de producto: perder el reloj (el countdown propio de cada jugador) no gustó, y el gate horario que hacía falta en el cron de push (todos pasaban a ser elegibles a medianoche de golpe) tampoco convenció. **El esquema vigente es el cooldown rodante de 0040** — no re-proponer el cambio sin que lo pida Nico.
+
+#### Sesión 2026-12-28 — navegación y experiencia: jugadores nuevos y admin (migración 0092, aplicada 2026-12-28; web publicada por push a master)
+
+Decisiones de Nico: prioridad los jugadores nuevos; las pestañas quedan como están y se mejora Inicio; avisos de admin por push + numerito. Tipos regenerados. Todo JS, sirve por OTA desde el vc18.
+
+- **Invitación sin sesión** (`lib/pending-join.ts`): `/join/CODIGO` sin sesión guarda el código antes del login y `_layout.tsx` lo consume al volver con sesión (en web, Google y el mail vuelven a `/`, no a `/login`). Vence a las 24 h; una pestaña web oculta no lo consume. Límite: si abre el mail en otro navegador el código no está, por eso el login lo muestra.
+- **Inicio**: "PARA HACER HOY" (`today-card.tsx`) sale de `useNavBadges`, sin consultas nuevas. El código para unirse subió; los públicos van debajo de los álbumes propios.
+- **Sobres**: reclamar el diario abre directo `/pack/open`; al revelar dice "Abrir otro sobre" o "Listo" según quede otro.
+- **Cambios**: las notificaciones abren la pestaña Cambios en la solapa justa (`?offer=&side=&section=`), aplicado al renderizar y una sola vez por oferta. Desde una figurita se pasa `give=` (antes `stickerId=`, que nadie leía).
+- **Creador**: Archivar/Eliminar salieron del pie fijo al final del scroll ("OPCIONES DEL ÁLBUM").
+- **Admin**: `app/admin/album/[id].tsx` muestra cualquier álbum con todas las figuritas. Va por RPC (`fn_admin_album_review`) y **no** abriendo la RLS, para no cambiar qué ve el admin en el resto de la app. `useAdminPending` alimenta los numeritos: sus criterios tienen que coincidir con los de las listas del panel, si no el número no baja nunca. Bug arreglado: volver a reportar un álbum ya resuelto no reaparecía.
 
 #### Sesión 2026-12-26 — el PDF respeta el diseño del álbum (sin migraciones)
 

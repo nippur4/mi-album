@@ -159,7 +159,10 @@ export function UserAlbumView({ album, stickers }: Props) {
       Alert.alert('No se pudo reclamar', errorMessage(error));
       return;
     }
+    // Se refresca igual, por si vuelve sin abrirlo.
     refetchSideData();
+    qc.invalidateQueries({ queryKey: ['packs-tab'] });
+    router.push(`/pack/open?albumId=${album.id}`);
   }
 
   const [pastingId, setPastingId] = useState<string | null>(null);
@@ -356,6 +359,9 @@ export function UserAlbumView({ album, stickers }: Props) {
             <View style={styles.welcomeText}>
               <Text style={styles.welcomeKicker}>¡TE UNISTE!</Text>
               <Text style={styles.welcomeTitle}>EMPEZÁ TU{'\n'}COLECCIÓN</Text>
+              <Text style={styles.welcomeSteps}>
+                1. Abrí tus sobres{'\n'}2. Pegá las figuritas nuevas{'\n'}3. Cambiá las repetidas
+              </Text>
             </View>
             <View style={styles.welcomePackWrap}>
               <FloatingPack packThumbKey={album.pack_thumb_key} size={92} />
@@ -492,7 +498,7 @@ export function UserAlbumView({ album, stickers }: Props) {
                           busy={pastingId === s.id}
                           onPaste={() => onPaste(s.id)}
                           onTrade={() =>
-                            router.push(`/trade/matches?albumId=${album.id}&stickerId=${s.id}`)
+                            router.push(`/trade/matches?albumId=${album.id}&give=${s.id}`)
                           }
                           onPress={() => router.push(`/sticker/${s.id}`)}
                         />
@@ -828,6 +834,14 @@ const styles = StyleSheet.create({
     color: Colors.paper,
     lineHeight: 32,
     letterSpacing: 1,
+  },
+  welcomeSteps: {
+    fontFamily: FontFamily.body,
+    fontSize: FontSize.bodySmall,
+    fontWeight: '700',
+    color: Colors.paper,
+    lineHeight: 20,
+    marginTop: Spacing.xs,
   },
   // Desktop: los flotantes absolutos se centran y se capean al mismo ancho
   // que el contenido (760 menos el padding lateral). marginHorizontal 'auto'

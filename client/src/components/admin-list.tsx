@@ -1,5 +1,5 @@
 // Marco y tarjeta que comparten las pantallas de administración de álbumes
-// (públicos, reports, moderar).
+// (públicos, reportes, moderar).
 
 import {
   ActivityIndicator,
@@ -125,7 +125,7 @@ export function AdminChip({ label, tone }: { label: string; tone: keyof typeof C
 }
 
 export function ReportCountChip({ count }: { count: number }) {
-  return <AdminChip tone="gold" label={`${count} report${count > 1 ? 's' : ''}`} />;
+  return <AdminChip tone="gold" label={`${count} reporte${count > 1 ? 's' : ''}`} />;
 }
 
 const styles = StyleSheet.create({

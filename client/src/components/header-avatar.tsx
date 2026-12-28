@@ -2,8 +2,10 @@ import { useRouter } from 'expo-router';
 import { Pressable } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
+import { CountBadge } from '@/components/count-badge';
 import { useSession } from '@/lib/auth';
 import { useIsDesktop } from '@/lib/use-is-desktop';
+import { useAdminPending } from '@/lib/queries/admin';
 import { useMyProfile } from '@/lib/queries/profile';
 
 interface Props {
@@ -20,6 +22,8 @@ export function HeaderAvatar({ size = 40 }: Props) {
   const { session } = useSession();
   const { profile } = useMyProfile();
   const isDesktop = useIsDesktop();
+  // Solo admins: para el resto es 0 y no consulta.
+  const { total: adminPending } = useAdminPending();
 
   if (isDesktop) return null;
 
@@ -41,6 +45,7 @@ export function HeaderAvatar({ size = 40 }: Props) {
         size={size}
         imageKey={profile?.avatar_thumb_key ?? null}
       />
+      <CountBadge count={adminPending} floating />
     </Pressable>
   );
 }

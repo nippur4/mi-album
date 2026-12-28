@@ -185,8 +185,8 @@ export function useDeepLinkAuth() {
 }
 
 // Captura links del tipo mialbum://join/<CODE> y redirige a la pantalla de
-// joinear con el código. Si no hay sesión, el redirect del _layout lleva
-// primero a login y se pierde el código (limitación conocida para MVP).
+// joinear con el código. Si no hay sesión, el _layout guarda el código, manda
+// al login y lo retoma al entrar (lib/pending-join.ts).
 export function useJoinDeepLink() {
   const router = useRouter();
   useEffect(() => {

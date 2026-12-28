@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScreenHeader } from '@/components/screen-header';
 import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
-import { useAdminAlbums, useAdminReports } from '@/lib/queries/admin';
+import { useAdminPending } from '@/lib/queries/admin';
 import { useDesktopCap } from '@/lib/use-is-desktop';
 import { useFocusRefetchStale } from '@/lib/use-focus-refetch';
 
@@ -13,11 +13,9 @@ export default function AdminScreen() {
   const router = useRouter();
   const desktopCap = useDesktopCap(960);
   // Contadores para los badges de las secciones de moderación.
-  const { reports } = useAdminReports();
-  const { albums } = useAdminAlbums();
-  const pendingPublic = albums.filter((a) => !!a.public_requested_at && !a.is_public).length;
+  const { reports, publicRequests } = useAdminPending();
 
-  useFocusRefetchStale(['admin', 'albums'], ['admin', 'reports']);
+  useFocusRefetchStale(['admin', 'pending']);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -36,14 +34,14 @@ export default function AdminScreen() {
           icon="globe"
           title="Gestionar álbumes públicos"
           subtitle="Álbumes en el carrusel del inicio + solicitudes para ser público."
-          badge={pendingPublic || undefined}
+          badge={publicRequests || undefined}
           onPress={() => router.push('/admin/public' as any)}
         />
         <MenuItem
           icon="flag"
-          title="Reports"
+          title="Reportes"
           subtitle="Álbumes reportados por los usuarios, con el motivo de cada reporte."
-          badge={reports.length || undefined}
+          badge={reports || undefined}
           onPress={() => router.push('/admin/reports' as any)}
         />
         <MenuItem

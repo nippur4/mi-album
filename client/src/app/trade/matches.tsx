@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, Vie
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/avatar';
+import { Button } from '@/components/button';
 import { CardSearchField } from '@/components/card-search-field';
 import { EmptyState } from '@/components/empty-state';
 import { FavoriteButton } from '@/components/favorite-button';
@@ -321,7 +322,19 @@ export default function TradeMatchesScreen() {
               />
 
               {filteredMatches.length === 0 ? (
-                <EmptyState title="Nada coincide con el filtro." />
+                giveFilter && !giveOptions.some((o) => o.key === giveFilter) ? (
+                  // Llegó desde una figurita sin coincidencias: los chips no la
+                  // incluyen, así que sin este botón no se podría sacar el filtro.
+                  <EmptyState title="Por ahora no hay cambios posibles con esta figurita.">
+                    <Button
+                      label="Ver todas las coincidencias"
+                      variant="outline"
+                      onPress={() => goGive(null)}
+                    />
+                  </EmptyState>
+                ) : (
+                  <EmptyState title="Nada coincide con el filtro." />
+                )
               ) : (
                 <>
                   {matchesOverflowed && (

@@ -751,6 +751,52 @@ export function OwnerAlbumView({ album, stickers, refetch }: Props) {
             />
           )}
         </View>
+
+        {/* Al final del scroll y no en el pie fijo: ahí quedaban siempre a la
+            vista, pegadas a Compartir. */}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>OPCIONES DEL ÁLBUM</Text>
+          <Pressable
+            onPress={onArchivePress}
+            disabled={archiving}
+            hitSlop={8}
+            style={({ pressed }) => [styles.archiveBtn, pressed && { opacity: 0.6 }]}
+          >
+            <Feather
+              name={isArchived ? 'rotate-ccw' : 'archive'}
+              size={13}
+              color={Colors.muted}
+            />
+            <Text style={styles.archiveBtnText}>
+              {archiving
+                ? '...'
+                : isArchived
+                  ? 'Desarchivar álbum'
+                  : 'Archivar álbum'}
+            </Text>
+          </Pressable>
+          {/* Los álbumes especiales curados no se pueden eliminar (el server igual
+              lo bloquea con P0201). */}
+          {!isProtected && (
+            <Pressable
+              onPress={() => {
+                // Refrescamos el conteo de jugadores para que el modal muestre el
+                // copy correcto (retirar vs borrar).
+                albumPlayerCount(album.id).then(({ data }) =>
+                  setPlayerCount(typeof data === 'number' ? data : 0),
+                );
+                setDeletingAlbum(true);
+              }}
+              hitSlop={8}
+              style={({ pressed }) => [styles.archiveBtn, pressed && { opacity: 0.6 }]}
+            >
+              <Feather name="trash-2" size={13} color={Colors.red} />
+              <Text style={[styles.archiveBtnText, { color: Colors.red }]}>
+                Eliminar álbum
+              </Text>
+            </Pressable>
+          )}
+        </View>
       </ScrollView>
 
       <PresetPickerModal
@@ -853,48 +899,6 @@ export function OwnerAlbumView({ album, stickers, refetch }: Props) {
       />
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, Spacing.md) }]}>
-        {/* Archivar/Desarchivar va ARRIBA del CTA principal, como link discreto.
-            Si el device chrome corta algo, sacrificamos este antes que el CTA. */}
-        <Pressable
-          onPress={onArchivePress}
-          disabled={archiving}
-          hitSlop={8}
-          style={({ pressed }) => [styles.archiveBtn, pressed && { opacity: 0.6 }]}
-        >
-          <Feather
-            name={isArchived ? 'rotate-ccw' : 'archive'}
-            size={13}
-            color={Colors.muted}
-          />
-          <Text style={styles.archiveBtnText}>
-            {archiving
-              ? '...'
-              : isArchived
-                ? 'Desarchivar álbum'
-                : 'Archivar álbum'}
-          </Text>
-        </Pressable>
-        {/* Los álbumes especiales curados no se pueden eliminar (el server igual
-            lo bloquea con P0201). */}
-        {!isProtected && (
-          <Pressable
-            onPress={() => {
-              // Refrescamos el conteo de jugadores para que el modal muestre el
-              // copy correcto (retirar vs borrar).
-              albumPlayerCount(album.id).then(({ data }) =>
-                setPlayerCount(typeof data === 'number' ? data : 0),
-              );
-              setDeletingAlbum(true);
-            }}
-            hitSlop={8}
-            style={({ pressed }) => [styles.archiveBtn, pressed && { opacity: 0.6 }]}
-          >
-            <Feather name="trash-2" size={13} color={Colors.red} />
-            <Text style={[styles.archiveBtnText, { color: Colors.red }]}>
-              Eliminar álbum
-            </Text>
-          </Pressable>
-        )}
         {isDraft && (
           <>
             {!allReady && (
@@ -1294,7 +1298,7 @@ const styles = StyleSheet.create({
   scroll: {
     paddingHorizontal: Spacing.screenX,
     paddingTop: Spacing.md,
-    paddingBottom: 180,
+    paddingBottom: 150,
     gap: Spacing.xl,
   },
   // Card "Jugar este álbum" — CTA para que el owner se joinee como jugador.

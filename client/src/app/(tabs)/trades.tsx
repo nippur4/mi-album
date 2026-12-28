@@ -1,5 +1,5 @@
 import Feather from '@expo/vector-icons/Feather';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -52,6 +52,20 @@ export default function TradesTab() {
   const [page, setPage] = useState(0);
   const [albumFilter, setAlbumFilter] = useState<string | null>(null);
   const [search, setSearch] = useState<TradeSearch>(EMPTY_SEARCH);
+  // Al tocar una notificación de cambio se llega con la solapa y la sección de
+  // esa oferta. El tab queda montado, así que se aplica cada vez que cambian (y
+  // una sola vez, para no pisar lo que el jugador elija después).
+  const link = useLocalSearchParams<{ offer?: string; side?: string; section?: string }>();
+  const linkKey = link.offer ? `${link.offer}:${link.side}:${link.section}` : null;
+  const [appliedLink, setAppliedLink] = useState<string | null>(null);
+  if (linkKey && linkKey !== appliedLink) {
+    setAppliedLink(linkKey);
+    setTab(link.side === 'sent' ? 'sent' : 'received');
+    setSection(link.section === 'done' || link.section === 'closed' ? link.section : 'open');
+    setPage(0);
+    setAlbumFilter(null);
+    setSearch(EMPTY_SEARCH);
+  }
   const { received, sent, isLoading, isRefetching, refetch } = useMyOffers();
   // Álbumes que juego: son los únicos donde puedo proponer un cambio. El
   // bundle del Home ya está cacheado casi siempre (mismo queryKey).

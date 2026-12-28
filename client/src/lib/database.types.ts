@@ -758,6 +758,10 @@ export type Database = {
         Args: { p_cooldown_hours: number }
         Returns: string
       }
+      _fn_notify_admins: {
+        Args: { p_body: string; p_data: Json; p_title: string }
+        Returns: undefined
+      }
       _send_push: {
         Args: {
           p_body: string
@@ -781,6 +785,7 @@ export type Database = {
         }
         Returns: string
       }
+      fn_admin_album_review: { Args: { p_album_id: string }; Returns: Json }
       fn_admin_block_album: { Args: { p_album_id: string }; Returns: undefined }
       fn_admin_create_preset: {
         Args: {
@@ -870,6 +875,13 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      fn_admin_pending_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          public_requests: number
+          reports: number
+        }[]
       }
       fn_admin_resolve_album_reports: {
         Args: { p_album_id: string }

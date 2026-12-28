@@ -7,8 +7,9 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { supabase } from '@/lib/supabase';
-import { qk } from '@/lib/query-client';
+import { qk, queryClient } from '@/lib/query-client';
 import { useMyProfile } from '@/lib/queries/profile';
+import type { Rarity } from '@/lib/queries/stickers';
 
 export interface AdminAlbumRow {
   id: string;
@@ -52,6 +53,70 @@ export interface AdminReportRow {
 export function useIsAdmin() {
   const { profile, isLoading } = useMyProfile();
   return { isAdmin: !!profile?.is_admin, isLoading };
+}
+
+// Lo que espera al admin: álbumes con reportes sin resolver y pedidos para ser
+// público (migración 0092). Alimenta los numeritos del avatar y del panel.
+export function useAdminPending() {
+  const { isAdmin } = useIsAdmin();
+  const q = useQuery({
+    queryKey: ['admin', 'pending'] as const,
+    enabled: isAdmin,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('fn_admin_pending_counts');
+      if (error) throw error;
+      const row = data?.[0];
+      return { reports: row?.reports ?? 0, publicRequests: row?.public_requests ?? 0 };
+    },
+  });
+  const reports = (isAdmin && q.data?.reports) || 0;
+  const publicRequests = (isAdmin && q.data?.publicRequests) || 0;
+  return { reports, publicRequests, total: reports + publicRequests };
+}
+
+// Las acciones de moderación cambian los pendientes.
+function refreshPending<T extends { error: unknown }>(res: T): T {
+  if (!res.error) queryClient.invalidateQueries({ queryKey: ['admin', 'pending'] });
+  return res;
+}
+
+export interface AdminAlbumReview {
+  id: string;
+  name: string;
+  status: AdminAlbumRow['status'];
+  owner_name: string | null;
+  is_public: boolean;
+  blocked_at: string | null;
+  total_stickers: number;
+  cover_thumb_key: string | null;
+  pack_thumb_key: string | null;
+  member_count: number;
+  stickers: {
+    id: string;
+    number: number;
+    name: string;
+    rarity: Rarity;
+    thumb_key: string;
+    large_key: string;
+  }[];
+}
+
+// Álbum completo para revisarlo, aunque sea privado y ajeno (migración 0092).
+export function useAdminAlbumReview(albumId: string | undefined) {
+  const q = useQuery({
+    queryKey: ['admin', 'review', albumId] as const,
+    enabled: !!albumId,
+    staleTime: 30_000,
+    // Hasta 1001 figuritas: no conviene dejarlo en el cache persistido.
+    gcTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('fn_admin_album_review', { p_album_id: albumId! });
+      if (error) throw error;
+      return data as unknown as AdminAlbumReview;
+    },
+  });
+  return { album: q.data ?? null, error: q.error, isRefetching: q.isRefetching, refetch: q.refetch };
 }
 
 export function useAdminAlbums() {
@@ -134,10 +199,10 @@ export function useAdminStats() {
 }
 
 export async function setAlbumPublic(albumId: string, isPublic: boolean) {
-  return supabase.rpc('fn_set_album_public', {
+  return refreshPending(await supabase.rpc('fn_set_album_public', {
     p_album_id: albumId,
     p_is_public: isPublic,
-  });
+  }));
 }
 
 // Fija el orden del álbum en el carrusel de públicos (mayor = antes).
@@ -150,9 +215,9 @@ export async function setAlbumPublicRank(albumId: string, rank: number) {
 
 // Descarta la solicitud de público de un owner (sin hacerlo público).
 export async function rejectAlbumPublicRequest(albumId: string) {
-  return supabase.rpc('fn_reject_album_public_request', {
+  return refreshPending(await supabase.rpc('fn_reject_album_public_request', {
     p_album_id: albumId,
-  });
+  }));
 }
 
 // --- Moderación de álbumes (admin, migración 0075) --------------------------
@@ -179,18 +244,18 @@ export function useAdminReports() {
 
 // Bloquear (reversible) / desbloquear un álbum: lo saca del carrusel y frena joins.
 export async function blockAlbum(albumId: string) {
-  return supabase.rpc('fn_admin_block_album', { p_album_id: albumId });
+  return refreshPending(await supabase.rpc('fn_admin_block_album', { p_album_id: albumId }));
 }
 export async function unblockAlbum(albumId: string) {
-  return supabase.rpc('fn_admin_unblock_album', { p_album_id: albumId });
+  return refreshPending(await supabase.rpc('fn_admin_unblock_album', { p_album_id: albumId }));
 }
 
 // Borrar un álbum definitivo (cascade). Protege los especiales curados server-side.
 export async function adminDeleteAlbum(albumId: string) {
-  return supabase.rpc('fn_admin_delete_album', { p_album_id: albumId });
+  return refreshPending(await supabase.rpc('fn_admin_delete_album', { p_album_id: albumId }));
 }
 
 // Marca resueltos todos los reports de un álbum (los saca del listado).
 export async function resolveAlbumReports(albumId: string) {
-  return supabase.rpc('fn_admin_resolve_album_reports', { p_album_id: albumId });
+  return refreshPending(await supabase.rpc('fn_admin_resolve_album_reports', { p_album_id: albumId }));
 }

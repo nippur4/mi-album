@@ -13,9 +13,11 @@ import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/avatar';
+import { CountBadge } from '@/components/count-badge';
 import { QrTabModal } from '@/components/qr-tab-modal';
 import { useSession } from '@/lib/auth';
 import { useNavBadges } from '@/lib/use-nav-badges';
+import { useAdminPending } from '@/lib/queries/admin';
 import { useMyProfile } from '@/lib/queries/profile';
 import { Colors, FontFamily, FontSize, Spacing } from '@/constants/theme';
 
@@ -60,6 +62,8 @@ export function DesktopHeader() {
   const [qrOpen, setQrOpen] = useState(false);
   const tabs = buildTabs(() => setQrOpen(true));
 
+  // Solo admins: para el resto es 0 y no consulta.
+  const { total: adminPending } = useAdminPending();
   const { packs: packsBadge, trades: tradesBadge } = useNavBadges();
 
   const displayName =
@@ -147,6 +151,7 @@ export function DesktopHeader() {
               size={compact ? 36 : 48}
               imageKey={profile?.avatar_thumb_key ?? null}
             />
+            <CountBadge count={adminPending} floating />
           </Pressable>
         </View>
       </View>

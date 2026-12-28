@@ -82,6 +82,8 @@ export default function OpenPackScreen() {
   const sfxTheme = albumSfxTheme(albumId);
 
   const [packId, setPackId] = useState<string | null>(null);
+  // El sobre que sigue: undefined = todavía consultando, null = no queda otro.
+  const [nextPackId, setNextPackId] = useState<string | null | undefined>(undefined);
   const [phase, setPhase] = useState<Phase>('idle');
   const [stickers, setStickers] = useState<OpenedSticker[]>([]);
   const [pastingAll, setPastingAll] = useState(false);
@@ -90,18 +92,24 @@ export default function OpenPackScreen() {
   // Precargar los efectos de sonido al entrar (respetan el silencio del sistema).
   useEffect(() => { initSfx(); }, []);
 
+  // Sin historial (link directo, recarga en web) "volver" es ir al álbum.
+  const leave = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace(`/album/${albumId}`);
+  }, [router, albumId]);
+
   // Cargar el próximo pack al entrar
   useEffect(() => {
     if (!albumId) return;
     fetchNextUnopenedPack(albumId).then((id) => {
       if (!id) {
         Alert.alert('No hay sobres', 'No tenés sobres sin abrir en este álbum.');
-        router.back();
+        leave();
       } else {
         setPackId(id);
       }
     });
-  }, [albumId, router]);
+  }, [albumId, leave]);
 
   // --- Animación del sobre -------------------------------------------------
   const shake = useSharedValue(0);      // tilt: breathing en idle, sacudida al abrir
@@ -194,6 +202,9 @@ export default function OpenPackScreen() {
     const t0 = Date.now();
     try {
       const result = await openPack(packId);
+      // Define el botón de la reveal: "Abrir otro sobre" o "Listo".
+      setNextPackId(undefined);
+      fetchNextUnopenedPack(albumId).then(setNextPackId, () => setNextPackId(null));
       // Precargar los thumbs de las figuritas mientras corre la animación de
       // apertura (~1s), para que la reveal no tenga que esperar la descarga.
       // Muchas ya estarán en cache (grilla del álbum), esto cubre las nuevas.
@@ -288,17 +299,15 @@ export default function OpenPackScreen() {
     }
   }
 
-  async function handleOpenAnother() {
-    if (!albumId) return;
-    const nextId = await fetchNextUnopenedPack(albumId);
-    if (!nextId) {
-      router.back();
+  function handleOpenAnother() {
+    if (!nextPackId) {
+      leave();
       return;
     }
     // Los shared values sobreviven al cambio de fase (es el mismo componente):
     // sin reset el sobre nuevo aparecería ya abierto y desvanecido.
     resetOpenAnim();
-    setPackId(nextId);
+    setPackId(nextPackId);
     setPhase('idle');
     setStickers([]);
     setPasted(false);
@@ -364,7 +373,12 @@ export default function OpenPackScreen() {
             />
           )}
           {pasted && <Text style={styles.pastedDone}>¡Listo, pegadas!</Text>}
-          <Button label="Abrir otro sobre" onPress={handleOpenAnother} />
+          <Button
+            label={nextPackId === null ? 'Listo' : 'Abrir otro sobre'}
+            onPress={handleOpenAnother}
+            loading={nextPackId === undefined}
+            disabled={nextPackId === undefined}
+          />
         </View>
 
         {/* Festejo: esquirlas doradas saliendo del centro + el fogonazo que
@@ -384,7 +398,7 @@ export default function OpenPackScreen() {
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
       />
-      <ScreenHeader title=" " back />
+      <ScreenHeader title=" " back tint="light" />
       <View style={styles.idleBody}>
         <Text style={styles.idleKicker}>SOBRE DISPONIBLE</Text>
         <Pressable onPress={handleOpen} disabled={phase !== 'idle' || !packId}>
