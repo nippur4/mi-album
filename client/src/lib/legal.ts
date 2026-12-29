@@ -1,7 +1,7 @@
 // Enlaces legales de la app.
 //
 // La Política de Privacidad se sirve como HTML estático en Cloudflare Pages
-// (scripts/postexport-web.mjs la copia a dist/ desde web-static/privacy.html).
+// (public/privacy.html: Expo copia public/ a dist/ con cualquier comando de build).
 // URL fija, fuera del routing de la SPA, para que el revisor de Play Store y
 // los crawlers la abran directo sin depender del bundle de la app.
 

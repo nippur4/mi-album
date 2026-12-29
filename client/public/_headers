@@ -1,0 +1,3 @@
+# Los links de invitación llevan el código del álbum: que no se indexen.
+/join/*
+  X-Robots-Tag: noindex
