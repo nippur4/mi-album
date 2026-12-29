@@ -10,19 +10,18 @@ import { AlbumCompletedHost } from '@/components/album-completed-modal';
 import { DesktopHeader } from '@/components/desktop-header';
 import { useAppFonts } from '@/lib/fonts';
 import { useSession, useDeepLinkAuth, useJoinDeepLink } from '@/lib/auth';
+import { isLandingVisible } from '@/lib/landing';
 import { useNotificationTapResponder, useRegisterPushToken } from '@/lib/notifications';
 import { usePurchasesIdentity } from '@/lib/use-purchases-identity';
 import { ProfileProvider } from '@/lib/queries/profile';
 import { joinCodeFromPath, savePendingJoin, takePendingJoin } from '@/lib/pending-join';
-import { ensurePwaHead } from '@/lib/pwa-head';
 import { queryClient, persister, PERSIST_MAX_AGE, PERSIST_BUSTER } from '@/lib/query-client';
 import { Colors } from '@/constants/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-// Inyecta los meta/link tags PWA al cargar la página en web. Es idempotente,
-// no hace nada en mobile.
-ensurePwaHead();
+// Con la portada web a la vista la app no se monta ni redirige al login.
+const landingVisible = isLandingVisible();
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useAppFonts();
@@ -45,7 +44,7 @@ export default function RootLayout() {
   }, [ready]);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || landingVisible) return;
     let stale = false;
     (async () => {
       if (!uid) {
@@ -67,7 +66,7 @@ export default function RootLayout() {
     };
   }, [ready, uid, inAuthGroup, joinCode, router]);
 
-  if (!ready) return null;
+  if (!ready || landingVisible) return null;
 
   // La nav de arriba aparece en TODO web (mobile incluido) — en la app nativa
   // la nav va abajo (tab bar). Solo en pantallas autenticadas: en login no

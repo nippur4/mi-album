@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<!--
+  Plantilla web (Expo la usa en lugar de la suya e inyecta el bundle al final).
+  Trae dos cosas: la portada para quien entra a "/" sin sesión, y el #root de la app.
+  El script del head decide cuál se ve; src/lib/landing.ts lee esa decisión.
+-->
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>Creá tu álbum de figuritas personalizado | Mi Álbum de Figuritas</title>
+    <meta name="description" content="Armá un álbum de figuritas con tus fotos, compartilo con un código y jueguen juntos: abran sobres, peguen figuritas y cambien las repetidas. Empezá gratis." />
+    <link rel="canonical" href="https://mi-album.pages.dev/" />
+
+    <script>
+      (function () {
+        var app = true;
+        try {
+          var l = window.location;
+          var authReturn =
+            /[?&](code|error)=/.test(l.search) || /(access_token|error)=/.test(l.hash);
+          var installed =
+            window.matchMedia('(display-mode: standalone)').matches ||
+            window.navigator.standalone === true;
+          var session = Object.keys(window.localStorage).some(function (k) {
+            return /^sb-.+-auth-token$/.test(k);
+          });
+          app = l.pathname !== '/' || authReturn || installed || session;
+        } catch (e) {}
+        if (app) {
+          document.documentElement.className = 'app';
+          document.title = 'Mi Álbum de Figuritas';
+        }
+      })();
+    </script>
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Mi Álbum de Figuritas" />
+    <meta property="og:locale" content="es_AR" />
+    <meta property="og:url" content="https://mi-album.pages.dev/" />
+    <meta property="og:title" content="Creá tu propio álbum de figuritas" />
+    <meta property="og:description" content="Con tus fotos, para jugar con tu gente: abran sobres, peguen figuritas y cambien las repetidas." />
+    <meta property="og:image" content="https://mi-album.pages.dev/landing/compartir.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Mi Álbum de Figuritas: creá tu propio álbum de figuritas" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Mi Álbum" />
+    <meta name="application-name" content="Mi Álbum" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "Mi Álbum de Figuritas",
+            "url": "https://mi-album.pages.dev/",
+            "inLanguage": "es"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "Mi Álbum de Figuritas",
+            "url": "https://mi-album.pages.dev/",
+            "description": "Creá álbumes de figuritas personalizados con tus fotos y jugalos con amigos.",
+            "applicationCategory": "EntertainmentApplication",
+            "operatingSystem": "Web",
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "ARS" }
+          }
+        ]
+      }
+    </script>
+
+    <!-- App: mismo reset que la plantilla de Expo, solo en modo app. -->
+    <style id="expo-reset">
+      html.app,
+      html.app body {
+        height: 100%;
+      }
+      html.app body {
+        overflow: hidden;
+      }
+      html.app #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+      html.app #landing,
+      html:not(.app) #root {
+        display: none;
+      }
+    </style>
+
+    <style>
+      @font-face { font-family: 'L Anton'; src: url('/landing/anton.woff2') format('woff2'); font-display: swap; }
+      @font-face { font-family: 'L Manrope'; font-weight: 500; src: url('/landing/manrope-500.woff2') format('woff2'); font-display: swap; }
+      @font-face { font-family: 'L Manrope'; font-weight: 800; src: url('/landing/manrope-800.woff2') format('woff2'); font-display: swap; }
+
+      html:not(.app) body { margin: 0; background: #FBF3E2; }
+
+      #landing {
+        --ink: #2A1E16; --soft: #5C4E3C; --paper: #FBF3E2; --paper2: #F3E7CF;
+        --red: #D23A2E; --red-shadow: #8F2019; --gold: #E8B24A;
+        color: var(--ink);
+        font: 500 17px/1.6 'L Manrope', system-ui, sans-serif;
+        overflow-x: hidden;
+      }
+      #landing * { box-sizing: border-box; }
+      #landing .wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px; }
+      #landing h1, #landing h2 {
+        font-family: 'L Anton', Impact, sans-serif; font-weight: 400;
+        line-height: 1.12; margin: 0; text-wrap: balance;
+      }
+      #landing h1 { font-size: clamp(42px, 7vw, 76px); }
+      #landing h2 { font-size: clamp(30px, 4.4vw, 46px); }
+      #landing h3 { font-size: 19px; font-weight: 800; line-height: 1.35; margin: 0 0 6px; }
+      #landing p { margin: 0; color: var(--soft); }
+      #landing a { color: inherit; }
+      #landing a:focus-visible, #landing summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
+      #landing img { display: block; max-width: 100%; }
+
+      #landing .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 18px; }
+      #landing .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; line-height: 1.2; }
+      #landing .brand img { width: 40px; height: 40px; border-radius: 10px; }
+      #landing .enter { font-weight: 800; padding: 10px 4px; white-space: nowrap; }
+
+      #landing .btn {
+        display: inline-block; text-decoration: none; font-weight: 800; text-align: center;
+        padding: 15px 26px; border-radius: 14px;
+      }
+      #landing .btn.red { background: var(--red); color: #fff; box-shadow: 0 5px 0 var(--red-shadow); }
+      #landing .btn.red:active { transform: translateY(5px); box-shadow: none; }
+      #landing .btn.line { border: 2px solid var(--ink); padding: 13px 24px; }
+      #landing .actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 30px; }
+
+      #landing .shot {
+        width: 100%; aspect-ratio: 1 / 2; height: auto; border-radius: 28px;
+        border: 7px solid var(--ink); background: var(--ink);
+      }
+
+      #landing .hero { display: grid; gap: 44px; padding-top: 28px; padding-bottom: 72px; }
+      #landing .hero p { font-size: 19px; max-width: 33em; margin-top: 18px; }
+      #landing .hero .shot { max-width: 270px; margin: 0 auto; transform: rotate(2.5deg); }
+
+      #landing .how { background: var(--ink); color: var(--paper); padding: 72px 0; }
+      #landing .how p { color: #DCCFB8; }
+      #landing .steps { list-style: none; margin: 40px 0 0; padding: 0; display: grid; gap: 52px; }
+      #landing .steps .shot { max-width: 250px; margin: 0 auto 22px; border-color: #57463A; }
+      #landing .steps div { max-width: 320px; margin: 0 auto; }
+
+      #landing .who { padding-top: 76px; padding-bottom: 76px; }
+      #landing .ideas { display: grid; gap: 28px 44px; margin-top: 34px; }
+      #landing .ideas div { border-top: 3px solid var(--gold); padding-top: 16px; }
+
+      #landing .faq { background: var(--paper2); padding: 72px 0; }
+      #landing .faq .wrap { max-width: 760px; }
+      #landing details { border-bottom: 1px solid rgba(42, 30, 22, .2); }
+      #landing .faq h2 { margin-bottom: 20px; }
+      #landing summary { cursor: pointer; font-weight: 800; padding: 18px 0; }
+      #landing details p { padding: 0 0 20px; }
+
+      #landing .end { text-align: center; padding-top: 76px; padding-bottom: 80px; }
+      #landing .end .btn { margin-top: 28px; }
+
+      #landing footer { border-top: 1px solid rgba(42, 30, 22, .14); padding: 26px 0 40px; font-size: 15px; }
+      #landing footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 26px; }
+
+      @media (min-width: 760px) {
+        #landing .hero { grid-template-columns: 1.35fr 1fr; align-items: center; padding-top: 36px; }
+        #landing .steps { grid-template-columns: repeat(3, 1fr); gap: 32px; }
+        #landing .ideas { grid-template-columns: 1fr 1fr; }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="landing">
+      <header class="wrap top">
+        <div class="brand">
+          <img src="/icon-192.png" width="40" height="40" alt="" />
+          Mi Álbum de Figuritas
+        </div>
+        <a class="enter" href="/login">Entrar</a>
+      </header>
+
+      <main>
+        <section class="wrap hero">
+          <div>
+            <h1>Creá tu propio álbum de figuritas</h1>
+            <p>
+              Subí tus fotos, armá las hojas y compartilo con un código. Tu gente abre sobres,
+              pega las figuritas y cambia las repetidas hasta completarlo.
+            </p>
+            <div class="actions">
+              <a class="btn red" href="/login">Crear mi álbum gratis</a>
+              <a class="btn line" href="/login">Tengo un código</a>
+            </div>
+          </div>
+          <img class="shot" src="/landing/hoja.webp" width="600" height="1200" fetchpriority="high"
+            alt="Hoja de un álbum digital con seis figuritas de animales pegadas" />
+        </section>
+
+        <section class="how">
+          <div class="wrap">
+            <h2>De tus fotos a un álbum para jugar</h2>
+            <ol class="steps">
+              <li>
+                <img class="shot" src="/landing/figurita.webp" width="600" height="1200" loading="lazy"
+                  alt="Pantalla para cargar una figurita nueva con foto, número y nombre" />
+                <div>
+                  <h3>Cargá las figuritas</h3>
+                  <p>Elegí las imágenes, poneles nombre y diseñá las hojas con colores, texturas y títulos.</p>
+                </div>
+              </li>
+              <li>
+                <img class="shot" src="/landing/sobre.webp" width="600" height="1200" loading="lazy"
+                  alt="Sobre de figuritas de un álbum de dinosaurios, listo para abrir" />
+                <div>
+                  <h3>Invitá y abran sobres</h3>
+                  <p>Cada uno entra con tu código, recibe sus sobres y descubre qué figuritas le tocaron.</p>
+                </div>
+              </li>
+              <li>
+                <img class="shot" src="/landing/cambios.webp" width="600" height="1200" loading="lazy"
+                  alt="Pantalla de intercambios para elegir en qué álbum proponer un cambio" />
+                <div>
+                  <h3>Cambien las repetidas</h3>
+                  <p>La app muestra quién tiene la que te falta y quién necesita la tuya. Proponés el cambio y listo.</p>
+                </div>
+              </li>
+            </ol>
+          </div>
+        </section>
+
+        <section class="wrap who">
+          <h2>Un álbum personalizado para cada grupo</h2>
+          <div class="ideas">
+            <div>
+              <h3>Cumpleaños</h3>
+              <p>Las fotos de quien cumple, convertidas en figuritas para que completen los invitados.</p>
+            </div>
+            <div>
+              <h3>Familias</h3>
+              <p>Abuelos, primos, mascotas y vacaciones en un álbum que se llena entre todos.</p>
+            </div>
+            <div>
+              <h3>Grupos de amigos</h3>
+              <p>Los personajes, las anécdotas y las fotos que solo ustedes entienden.</p>
+            </div>
+            <div>
+              <h3>Clubes y equipos</h3>
+              <p>Cada jugador con su figurita, como en los álbumes de siempre.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="faq">
+          <div class="wrap">
+            <h2>Preguntas frecuentes</h2>
+            <details>
+              <summary>¿Es gratis?</summary>
+              <p>
+                Sí. Podés crear álbumes de hasta 30 figuritas y jugar sin pagar. El plan Pro suma
+                álbumes de hasta 1000 figuritas, rarezas especiales y sobres por código QR, entre
+                otras opciones.
+              </p>
+            </details>
+            <details>
+              <summary>¿Puedo usar mis propias fotos?</summary>
+              <p>
+                Sí, cada figurita lleva la imagen que vos elijas. Si aparecen otras personas, pediles
+                permiso antes de compartir el álbum.
+              </p>
+            </details>
+            <details>
+              <summary>¿Cómo se suman los demás?</summary>
+              <p>
+                Al publicar el álbum tenés un código y un link para compartir. Quien lo recibe entra
+                con su cuenta y empieza su propia colección.
+              </p>
+            </details>
+            <details>
+              <summary>¿Hay que instalar algo?</summary>
+              <p>No, funciona desde el navegador del teléfono o de la computadora.</p>
+            </details>
+            <details>
+              <summary>¿Se puede descargar el álbum?</summary>
+              <p>Sí, podés descargarlo en PDF con el diseño de tus hojas.</p>
+            </details>
+          </div>
+        </section>
+
+        <section class="wrap end">
+          <h2>¿De qué va a ser tu álbum?</h2>
+          <a class="btn red" href="/login">Crear mi álbum gratis</a>
+        </section>
+      </main>
+
+      <footer>
+        <div class="wrap">
+          <a href="/privacy">Política de privacidad</a>
+          <a href="/delete-account">Eliminar mi cuenta</a>
+          <a href="mailto:nuestra.caja.app@gmail.com">Contacto</a>
+        </div>
+      </footer>
+    </div>
+
+    <!-- The root element for your Expo app. -->
+    <div id="root"></div>
+  </body>
+</html>
