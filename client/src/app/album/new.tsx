@@ -277,7 +277,8 @@ const styles = StyleSheet.create({
   heroTitle: {
     fontFamily: FontFamily.display,
     fontSize: 48,
-    lineHeight: 48,
+    // Más que el fontSize: si no, la tilde de ÁLBUM pisa la línea de arriba.
+    lineHeight: 60,
     color: Colors.ink,
     letterSpacing: 1,
   },

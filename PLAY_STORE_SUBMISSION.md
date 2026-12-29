@@ -15,32 +15,43 @@ Política de privacidad: **https://mi-album.pages.dev/privacy**
 Mi Álbum de Figuritas
 ```
 
-**Descripción corta** (máx. 80):
+**Descripción corta** (máx. 80; esta usa 79):
 ```
-Coleccioná figuritas digitales: abrí sobres, completá álbumes e intercambiá.
+Creá tu álbum de figuritas con tus fotos, abrí sobres e intercambiá con amigos.
 ```
 
 **Descripción larga** (máx. 4000):
 ```
-Mi Álbum de Figuritas es la forma más divertida de coleccionar, completar e intercambiar álbumes de figuritas… ¡sin papel y sin repetidas que se pierden en un cajón!
+Creá tu propio álbum de figuritas y jugalo con tu gente. Elegí las imágenes, armá las hojas y compartí un código: cada persona abre sus sobres, pega sus figuritas y cambia las repetidas hasta completar la colección.
 
-Uníte a un álbum con un código, abrí sobres y viví la emoción de descubrir qué figuritas te tocaron, con animaciones y sonidos en cada apertura. Pegá tus figuritas en la grilla, seguí tu progreso y completá la colección.
+UN ÁLBUM PERSONALIZADO PARA CADA GRUPO
+• Cumpleaños: las fotos de quien cumple, convertidas en figuritas.
+• Familias: abuelos, primos, mascotas y vacaciones.
+• Amigos: las anécdotas que solo ustedes entienden.
+• Clubes y equipos: cada jugador con su figurita.
 
-QUÉ PODÉS HACER
-• Abrí sobres con animación y descubrí figuritas comunes, raras, épicas y legendarias.
-• Completá tu álbum pegando figuritas en hojas personalizadas.
-• Intercambiá repetidas con otros jugadores para completar más rápido.
-• Reclamá tu sobre diario y sumá figuritas todos los días.
-• Escaneá códigos QR para conseguir sobres especiales.
-• Desbloqueá avatares completando figuritas.
+CÓMO SE ARMA
+1. Poné un nombre y elegí cuántas figuritas va a tener.
+2. Cargá las imágenes de a una o varias juntas.
+3. Diseñá las hojas con colores, texturas, títulos y distintas grillas.
+4. Publicá el álbum e invitá con un código o un link.
 
-CREÁ TUS PROPIOS ÁLBUMES
-¿Querés armar tu propio álbum? Subí tus imágenes, definí las figuritas, personalizá las hojas y compartí el código con tus amigos para que jueguen con vos.
+ABRÍ SOBRES
+Reclamá los sobres de cada álbum y descubrí qué te tocó, con animaciones y sonidos. Las figuritas nuevas van a la hoja y las repetidas quedan para cambiar.
 
-INTERCAMBIÁ CON AMIGOS
-Encontrá coincidencias entre tus repetidas y las que le faltan a otros jugadores, proponé cambios y completá la colección entre todos.
+CAMBIÁ LAS REPETIDAS
+La app te muestra quién tiene la figurita que te falta y quién necesita la tuya. Proponés el cambio y, si la otra persona acepta, cada una recibe la suya.
 
-Descargá Mi Álbum de Figuritas y empezá tu colección hoy.
+¿TODAVÍA NO TENÉS UN ÁLBUM?
+Sumate a los álbumes públicos y empezá a coleccionar. También podés desbloquear avatares para tu perfil.
+
+LLEVATE TU ÁLBUM
+Descargalo en PDF con el diseño de tus hojas.
+
+PLAN GRATIS Y PLAN PRO
+Podés crear álbumes de hasta 30 figuritas y jugar sin pagar. Con la suscripción Pro llegás a 1000 figuritas por álbum y sumás rarezas especiales, sobres por código QR y más opciones para repartir figuritas.
+
+También funciona desde el navegador, en mi-album.pages.dev, con la misma cuenta.
 ```
 
 **Categoría de la aplicación:**
@@ -48,16 +59,24 @@ Descargá Mi Álbum de Figuritas y empezá tu colección hoy.
 - Si está registrada como **Juego** → categoría **Casual** (o **Cartas**).
   *(Esto se definió al crear la app; usá la que corresponda.)*
 
-**Etiquetas / Tags:** figuritas, álbum, coleccionar, intercambio, stickers.
+**Etiquetas / Tags:** se eligen de la lista de Play Console, no se escriben. Marcar solo las que describan la app (colección, fotos, personalización o similares).
 
 **Datos de contacto:**
 - Email: `nuestra.caja.app@gmail.com`
 - Sitio web (opcional): `https://mi-album.pages.dev`
 
-**Recursos gráficos** (los tenés que crear vos — no puedo generarlos):
-- [ ] **Ícono** 512×512 PNG (32-bit, con alfa). Ya tenés el ícono de la app; exportá a 512.
-- [ ] **Gráfico destacado (feature graphic)** 1024×500 PNG/JPG — **obligatorio**.
-- [ ] **Capturas de teléfono**: mínimo **2**, recomendado 4–8. 16:9 o 9:16, lados entre 320 y 3840 px.
+**Recursos gráficos** (listos en `play-store/`):
+- [ ] **Ícono** 512×512: `icono-512.png`
+- [ ] **Gráfico destacado** 1024×500: `grafico-destacado.png`
+- [ ] **Capturas de teléfono** 1080×1920, en este orden (las primeras son las que más se ven):
+  1. `captura-1-hoja.png`: Creá tu propio álbum de figuritas
+  2. `captura-2-figurita.png`: Usá tus fotos en cada figurita
+  3. `captura-3-diseno.png`: Diseñá las hojas a tu gusto
+  4. `captura-4-sobre.png`: Abrí sobres y descubrí qué te tocó
+  5. `captura-5-cambios.png`: Cambiá las repetidas con amigos
+  6. `captura-6-publicos.png`: Jugá también en álbumes públicos
+
+**Idiomas:** ficha principal en español (Latinoamérica). Para otros países, sumar después una ficha personalizada con la palabra local: "láminas" (Chile, Colombia), "cromos" (España, Ecuador), "estampas" (México).
 - [ ] Capturas de tablet: opcionales (la app es `supportsTablet: false`, podés omitir).
 
 ---

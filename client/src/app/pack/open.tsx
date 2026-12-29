@@ -31,6 +31,7 @@ import {
 } from '@/lib/queries/packs';
 import { isPreset, r2Url, thumbFromLargeKey } from '@/lib/storage';
 import { albumSfxTheme, initSfx, playSfx } from '@/lib/sfx';
+import { RARITY_LABEL } from '@/lib/rarity';
 import { padStickerNumber } from '@/lib/text';
 
 type Phase = 'idle' | 'opening' | 'revealed';
@@ -737,7 +738,7 @@ function RevealedCard({
       >
         <View style={[styles.rarityStrip, { backgroundColor: borderColor }]}>
           <Text style={styles.rarityStripText}>
-            {sticker.rarity.toUpperCase()}
+            {RARITY_LABEL[sticker.rarity].toUpperCase()}
           </Text>
         </View>
         {url && (

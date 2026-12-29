@@ -237,11 +237,11 @@ export function patternDefs(texture: string, color: string, id: string) {
         </Pattern>
       );
     case 'moons':
-      // Luna creciente: círculo grande menos círculo desplazado.
+      // Luna creciente: semicírculo menos un arco más abierto (radio > 7, media cuerda).
       return (
         <Pattern id={id} patternUnits="userSpaceOnUse" width="20" height="20">
           <Path
-            d="M12 3 A7 7 0 1 0 12 17 A5.5 5.5 0 1 1 12 3 Z"
+            d="M12 3 A7 7 0 1 0 12 17 A9 9 0 0 1 12 3 Z"
             fill={color}
           />
         </Pattern>
