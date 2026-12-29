@@ -2,7 +2,7 @@
 
 ## Estado del proyecto
 
-**Último build: 1.9.0 / versionCode 19** (2026-12-26, `client/builds/mi-album-1.9.0-vc19.aab`, generado; lo sube Nico a Play): seguir cambiando con álbum completo, coincidencias y cupo en el selector, favoritos, compartir unificado, PDF arriba del álbum, seguridad e índices. Mismo `version` que el vc18 a propósito: sin cambios nativos, una OTA sirve para los dos. El próximo es **versionCode 20**. Web en vivo con todo (commit `e50addd`). Migraciones aplicadas hasta la **0092**.
+**Último build: 1.9.0 / versionCode 20** (2026-12-28, `client/builds/mi-album-1.9.0-vc20.aab`, generado; lo sube Nico a Play): navegación y experiencia (sesión 2026-12-28), más lo del vc19: seguir cambiando con álbum completo, coincidencias y cupo en el selector, favoritos, compartir unificado, PDF arriba del álbum, seguridad e índices. Mismo `version` que el vc18 a propósito: sin cambios nativos, una OTA sirve para los dos. El próximo es **versionCode 21**. Web en vivo con todo, más la portada y las correcciones del 2026-12-29 (commit `23c6c56`). Migraciones aplicadas hasta la **0092**.
 
 > **Las OTA nunca le llegaron a nadie hasta el vc17 inclusive** (descubierto 2026-12-26). Los builds locales no mandaban el header `expo-channel-name` (EAS lo inyecta solo en sus propios builds) y el canal `production` no existía; `eas update` igual decía "Published!". Arreglado: canal creado + `updates.requestHeaders` en `app.json` + el meta-data equivalente en `android/app/src/main/AndroidManifest.xml` (gitignoreado; `prebuild` lo regenera desde app.json). Rige desde el vc18. Lo que más abajo dice que "ya está desplegado por OTA" no llegó: esos cambios viajan solo dentro de los builds.
 
@@ -11,6 +11,17 @@ Actualización anterior: 2026-10-19 (sesión de **prueba E2E de pagos**: compra 
 > **Regenerar los tipos después de CADA `db push`.** El 2026-10-02 se descubrió que estaban sin regenerar desde la 0073: faltaban las columnas de 0074 (`public_requested_at`, `public_request_note`, `blocked_at`) y las 6 RPCs de 0074/0075. Eso había dejado **deuda de `as any`** repartida: 8 casts `(supabase.rpc as any)` y 25 `(album as any)` puestos "hasta regenerar tipos" que ya no hacían falta. Todos eliminados (son cambios puramente de tipos — emiten el mismo JS).
 
 > **Sobre diario: se evaluó y se DESCARTÓ pasarlo a ventana fija** (2026-10-01). La propuesta era renovar a las 00:00 ART perdiendo el día si no reclamabas, en vez del cooldown rodante actual. Se revirtió por decisión de producto: perder el reloj (el countdown propio de cada jugador) no gustó, y el gate horario que hacía falta en el cron de push (todos pasaban a ser elegibles a medianoche de golpe) tampoco convenció. **El esquema vigente es el cooldown rodante de 0040** — no re-proponer el cambio sin que lo pida Nico.
+
+#### Sesión 2026-12-29 — que la web y la ficha de Play se encuentren (sin migraciones; web publicada, commits `96e1e79`, `1168dca`, `23c6c56`)
+
+Decisiones de Nico: portada para quien entra sin sesión, dirigida a **quien quiere crear su propio álbum**; se sigue con `pages.dev` (sin dominio propio por ahora); Search Console queda para el final.
+
+- **Portada** en `public/index.html`: HTML y CSS fijos, sin React, para que la lean los buscadores. Un script del `<head>` pone `<html class="app">` y la oculta si la ruta no es `/`, se vuelve del login (`code`/`error`), hay sesión guardada o es la PWA instalada. `lib/landing.ts` lee esa decisión y `_layout.tsx` no redirige mientras se ve. Título, descripción, Open Graph y tags PWA se editan **ahí**: `lib/pwa-head.ts` se borró y `web.description` salió de `app.json` porque duplicaba la meta.
+- **Páginas legales** en `public/` (antes `web-static/`): `/privacy` y `/delete-account` devolvían la app en producción, porque el build de Cloudflare no corre `postexport-web.mjs`. **Todo archivo que tenga que llegar a la web va en `public/`.** No agregar `404.html` en la raíz: desactiva el fallback y rompe las rutas de la app.
+- **Buscadores**: `robots.txt`, `sitemap.xml` y `_headers` (`/join/*` con `noindex`).
+- **Ficha de Play**: textos en `PLAY_STORE_SUBMISSION.md` e imágenes en `play-store/`. Play rechaza capturas cuyo lado mayor pase del doble del menor: las del teléfono (720×1600) no sirven crudas.
+- **Correcciones**: la rareza al abrir un sobre salía en inglés, la tilde de "NUEVO ÁLBUM" pisaba la N y la textura Lunas no dibujaba nada. En la web ya están; **el vc20 no las trae**, van por OTA o en el vc21.
+- **Pendiente**: que Nico confirme el login con Google y con mail desde la portada; Search Console y Bing; botón de Play en la portada cuando la ficha sea pública.
 
 #### Sesión 2026-12-28 — navegación y experiencia: jugadores nuevos y admin (migración 0092, aplicada 2026-12-28; web publicada por push a master)
 
@@ -30,7 +41,7 @@ Todo JS. Publicado en web y en el versionCode 18.
 - El PDF pasó de "A4 crema con 3 columnas fijas" a **una página por hoja del álbum**, con su forma, color, textura, título, composición y posiciones. Decisión de Nico: faltantes como hueco con número, y sin nombres debajo de las figuritas.
 - **La descarga en web estaba rota**: `expo-print` en web ignora el `html` y hace `window.print()` (imprimía la pantalla). Ahora va por `lib/print-html.web.ts` (iframe oculto).
 - Geometría de la hoja extraída del pager a `page-config.ts` (`pageHeightFor`, `fitPageGrid`): **tocarla ahí**, la usan la app y el PDF. Las texturas salen de `patternDefs` vía `lib/texture-svg.ts`: solo admite Pattern/Path/Circle/Line.
-- Bug previo sin arreglar: la textura **"Lunas" no dibuja nada** (el segundo arco del path tiene radio 5.5, menor a media cuerda, SVG lo agranda a 7 y anula al primero).
+- Bug previo, arreglado el 2026-12-29: la textura **"Lunas" no dibujaba nada** (el segundo arco del path tiene radio 5.5, menor a media cuerda, SVG lo agranda a 7 y anula al primero).
 
 #### Sesión 2026-12-26 (parte 10) — duplicados de código unificados (publicado en web y vc19)
 

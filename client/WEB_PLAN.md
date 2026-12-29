@@ -109,13 +109,13 @@ Las features Pro YA habilitadas (usuario Pro entrando desde web) siguen accesibl
 - [x] Configurar `app.json` web: `name`, `shortName`, `description`, `lang`, `themeColor`, `backgroundColor`, `display`, `orientation`
 - [x] Crear `public/manifest.json` con icons + display + theme
 - [x] Crear `lib/pwa-head.ts` que inyecta `<link rel="manifest">` + apple-touch-icon + iOS meta tags al cargar (workaround porque `+html.tsx` no aplica con `web.output: 'single'`)
-- [x] Llamar `ensurePwaHead()` en `_layout.tsx` root
+- [x] Llamar `ensurePwaHead()` en `_layout.tsx` root (reemplazado el 2026-12-29: los tags viven en `public/index.html`)
 - [x] Copiar `assets/images/icon.png` a `public/` con nombres esperados (icon-192, icon-512, icon-maskable-512, apple-touch-icon)
 - [x] Rebuild verificado: dist incluye manifest.json + todos los iconos
 - [ ] **Pendiente Nico**: generar iconos optimizados por tamaño (hoy es el mismo PNG resizeado por el browser — funcional pero no ideal en performance / nitidez). Tools: realfavicongenerator.net o similar.
 - [ ] **Pendiente Nico**: test "Add to Home Screen" en iPhone Safari + Android Chrome con la app deployada (Fase 6).
 
-**Gotcha encontrado**: en Expo SDK 56 con `web.output: 'single'`, el `+html.tsx` no se renderiza (solo aplica con `output: 'static'`). Para inyectar tags PWA hay que hacerlo en runtime via JS (`lib/pwa-head.ts`).
+**Gotcha encontrado**: en Expo SDK 56 con `web.output: 'single'`, el `+html.tsx` no se renderiza (solo aplica con `output: 'static'`). La solución vigente es la plantilla `public/index.html`, que Expo usa en lugar de la suya; `lib/pwa-head.ts` se borró el 2026-12-29.
 
 **Esfuerzo real**: ~1.5 hs.
 
@@ -133,6 +133,8 @@ Las features Pro YA habilitadas (usuario Pro entrando desde web) siguen accesibl
 - [x] Login (Google + magic link) validado en prod.
 - [ ] Cross-browser testing (Fase 7).
 - [ ] Dominio propio (opcional): decisión pendiente.
+
+> Este comando vive en el panel de Cloudflare y **no corre `scripts/postexport-web.mjs`**. Lo que tenga que publicarse va en `client/public/`, que Expo copia a `dist/` con cualquier comando (así se arreglaron `/privacy` y `/delete-account` el 2026-12-29). Las variables del panel incluyen también `EXPO_PUBLIC_HCAPTCHA_SITE_KEY`.
 
 **Gotchas clave** (documentados por si pisamos de nuevo):
 
@@ -280,3 +282,4 @@ Formato: `YYYY-MM-DD — Fase X — Notas`
 - 2026-06-30 — Fase 5 — PWA configurada: manifest.json en public/, iconos (placeholders) en 4 tamaños, lib/pwa-head.ts que inyecta tags al runtime (workaround porque +html.tsx no aplica con output:single). Test install real pendiente para post-deploy. Iconos optimizados pendientes (hoy es el icon.png resizeado).
 - 2026-06-30 — Fase 9 — Google OAuth cross-platform funcionando web + mobile. PKCE flow en mobile con expo-web-browser (ya estaba en el dev client, sin rebuild). Pantalla de login rediseñada con Google primero. ~1.5 hs.
 - 2026-07-01 — Fase 10 — Owner puede jugar su propio álbum. Migración 0024 quita 2 checks (owner_cannot_join_own_album + owner_cannot_redeem_own_qr). Cliente: thin router con ?as=player, card "Jugar este álbum" en owner view, pill "Config" en user view cuando es owner. ~1.5 hs.
+- 2026-12-29 — Buscadores — Portada estática para quien entra sin sesión, páginas legales en `public/`, `robots.txt`, `sitemap.xml` y `noindex` en `/join/*`. En vivo. Falta Search Console y Bing. Detalle en `client/CLAUDE.md`.

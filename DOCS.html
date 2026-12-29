@@ -289,6 +289,8 @@
 │  │     ├─ errors.ts       # mapeo de errcodes Pxxxx a copy
 │  │     ├─ text.ts         # normalize/stripAccents + padStickerNumber
 │  │     └─ rarity.ts       # RARITY_ORDER + RARITY_LABEL (etiquetas en es)
+│  ├─ public/               # se copia tal cual a la web: portada (index.html),
+│  │                        # privacy, delete-account, robots, sitemap, _headers
 │  ├─ scripts/gen-sfx.js    # generador de efectos de sonido (WAV sintético)
 │  └─ assets/               # fuentes, sonidos
 └─ supabase/
@@ -620,6 +622,8 @@
     <li><strong>Álbum publicado = cache congelado</strong>: <code>useAlbumDetail</code> usa <code>staleTime: Infinity</code> si el álbum no es draft (contenido inmutable, decisión #11); la grilla no se re-baja al volver. Las mutaciones del owner llaman <code>refetch()</code> directo (ignora staleTime).</li>
     <li>State global compartido vía Context (<code>ProfileProvider</code>); <code>useNow()</code> singleton para countdowns.</li>
     <li>Keys cortas en DB (colores, layouts, presets) — el cliente resuelve valores; cambiar un hex no requiere migración.</li>
+    <li><strong>Portada web</strong>: quien entra a <code>/</code> sin sesión ve una portada estática, escrita en <code>client/public/index.html</code> para que la lean los buscadores. Un script del <code>&lt;head&gt;</code> la oculta si la ruta no es <code>/</code>, se vuelve del login, hay sesión guardada o es la PWA instalada; <code>lib/landing.ts</code> lee esa decisión. El título, la descripción y la vista previa al compartir se editan en ese archivo.</li>
+    <li><strong>Archivos fijos de la web van en <code>client/public/</code></strong>: el build de Cloudflare no corre <code>postexport-web.mjs</code>, así que lo que copie ese script no llega a producción. No agregar <code>404.html</code> en la raíz: rompe las rutas de la app.</li>
     <li><strong>Metro cachea cambios de <code>.env</code></strong>: <code>build:web</code> usa <code>--clear</code> para que una env pública siempre entre al bundle. Verificar: <code>grep -rl "&lt;valor&gt;" dist/</code>.</li>
   </ul>
 </section>
@@ -679,6 +683,7 @@ cd client && eas build -p android --profile production
   <h2>13 · Pendientes</h2>
   <ul>
     <li><strong>Paywall + RevenueCat</strong>: ✅ <strong>COMPLETO Y VALIDADO E2E (2026-10-19/20)</strong> — código, config de Play y de RevenueCat, webhook, RTDN y los 4 tipos de evento, todo probado con compras reales. Tres bugs encontrados y arreglados en el camino (migraciones 0080/0081/0082) más el fix del botón "Listo". Detalle en la sección 5. El único camino sin ejercitar —la cancelación de ofertas pending durante la bajada— se <strong>cerró como asumido correcto</strong> (decisión 2026-10-20): es el <code>update</code> contiguo al que sí se verificó, y probarlo pedía una segunda cuenta con un intercambio en curso.</li>
+    <li><strong>Buscadores</strong>: dar de alta la web en Google Search Console y Bing, enviar <code>sitemap.xml</code> y pedir la indexación. Cuando la app sea pública en Play, sumar el botón a la portada y la web a la ficha. Textos en <code>PLAY_STORE_SUBMISSION.md</code>, imágenes en <code>play-store/</code>.</li>
     <li><strong>AdMob productivo</strong>: hoy corre con ids de TEST — seguir el paso a paso de la sección 5 (cuenta AdMob, App ID + ad unit reales, app-ads.txt, consentimiento UE si aplica).</li>
     <li><strong>SMTP custom (Brevo)</strong>: ✅ configurado y funcionando (2026-07-19). El runbook de abajo queda como referencia (p.ej. para migrar el remitente al dominio propio).</li>
     <li><strong>Android App Links</strong> (cuando haya dominio propio): <code>assetlinks.json</code> + intent filter para que el link de invitación abra la app nativa.</li>
