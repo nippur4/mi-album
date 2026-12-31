@@ -2,7 +2,7 @@
 
 ## Estado del proyecto
 
-**Último build: 1.9.0 / versionCode 20** (2026-12-28, `client/builds/mi-album-1.9.0-vc20.aab`, generado; lo sube Nico a Play): navegación y experiencia (sesión 2026-12-28), más lo del vc19: seguir cambiando con álbum completo, coincidencias y cupo en el selector, favoritos, compartir unificado, PDF arriba del álbum, seguridad e índices. Mismo `version` que el vc18 a propósito: sin cambios nativos, una OTA sirve para los dos. El próximo es **versionCode 21**. Web en vivo con todo, más la portada y las correcciones del 2026-12-29 (commit `23c6c56`). Migraciones aplicadas hasta la **0092**.
+**Último build: 1.9.0 / versionCode 21** (2026-12-29, `client/builds/mi-album-1.9.0-vc21.aab`, generado; lo sube Nico a Play): correcciones del 2026-12-29 (rareza en español, título "NUEVO ÁLBUM", textura Lunas), más lo del vc20: navegación y experiencia (sesión 2026-12-28), más lo del vc19: seguir cambiando con álbum completo, coincidencias y cupo en el selector, favoritos, compartir unificado, PDF arriba del álbum, seguridad e índices. Mismo `version` que el vc18 a propósito: sin cambios nativos, una OTA sirve para los dos. El próximo es **versionCode 22**. Web en vivo con todo, más la portada y las correcciones del 2026-12-29 (commit `23c6c56`). Migraciones aplicadas hasta la **0092**.
 
 > **Las OTA nunca le llegaron a nadie hasta el vc17 inclusive** (descubierto 2026-12-26). Los builds locales no mandaban el header `expo-channel-name` (EAS lo inyecta solo en sus propios builds) y el canal `production` no existía; `eas update` igual decía "Published!". Arreglado: canal creado + `updates.requestHeaders` en `app.json` + el meta-data equivalente en `android/app/src/main/AndroidManifest.xml` (gitignoreado; `prebuild` lo regenera desde app.json). Rige desde el vc18. Lo que más abajo dice que "ya está desplegado por OTA" no llegó: esos cambios viajan solo dentro de los builds.
 
@@ -18,10 +18,10 @@ Decisiones de Nico: portada para quien entra sin sesión, dirigida a **quien qui
 
 - **Portada** en `public/index.html`: HTML y CSS fijos, sin React, para que la lean los buscadores. Un script del `<head>` pone `<html class="app">` y la oculta si la ruta no es `/`, se vuelve del login (`code`/`error`), hay sesión guardada o es la PWA instalada. `lib/landing.ts` lee esa decisión y `_layout.tsx` no redirige mientras se ve. Título, descripción, Open Graph y tags PWA se editan **ahí**: `lib/pwa-head.ts` se borró y `web.description` salió de `app.json` porque duplicaba la meta.
 - **Páginas legales** en `public/` (antes `web-static/`): `/privacy` y `/delete-account` devolvían la app en producción, porque el build de Cloudflare no corre `postexport-web.mjs`. **Todo archivo que tenga que llegar a la web va en `public/`.** No agregar `404.html` en la raíz: desactiva el fallback y rompe las rutas de la app.
-- **Buscadores**: `robots.txt`, `sitemap.xml` y `_headers` (`/join/*` con `noindex`).
+- **Buscadores**: `robots.txt`, `sitemap.xml` y `_headers` (`/join/*` con `noindex`). La verificación de Search Console es `public/google5b62c208bcec1013.html`: **no borrarla**, Google la vuelve a comprobar. `_redirects` existe solo para entregarla sin la redirección que Cloudflare hace con los `.html`; no sumarle un `/*`.
 - **Ficha de Play**: textos en `PLAY_STORE_SUBMISSION.md` e imágenes en `play-store/`. Play rechaza capturas cuyo lado mayor pase del doble del menor: las del teléfono (720×1600) no sirven crudas.
-- **Correcciones**: la rareza al abrir un sobre salía en inglés, la tilde de "NUEVO ÁLBUM" pisaba la N y la textura Lunas no dibujaba nada. En la web ya están; **el vc20 no las trae**, van por OTA o en el vc21.
-- **Pendiente**: que Nico confirme el login con Google y con mail desde la portada; Search Console y Bing; botón de Play en la portada cuando la ficha sea pública.
+- **Correcciones**: la rareza al abrir un sobre salía en inglés, la tilde de "NUEVO ÁLBUM" pisaba la N y la textura Lunas no dibujaba nada. En la web ya están; en Android, desde el vc21 (el vc20 no las trae).
+- **Pendiente**: que Nico confirme el login con Google y con mail desde la portada; Search Console y Bing; botón de Play en la portada cuando la ficha sea pública. La ficha de Play se carga recién cuando aprueben la beta (decisión de Nico, para hacerlo una sola vez): **revisar textos y capturas antes**, por si la app cambió.
 
 #### Sesión 2026-12-28 — navegación y experiencia: jugadores nuevos y admin (migración 0092, aplicada 2026-12-28; web publicada por push a master)
 
