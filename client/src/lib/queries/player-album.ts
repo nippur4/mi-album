@@ -29,6 +29,10 @@ interface Bundle {
   // Settings de intercambio del jugador en este álbum (default off).
   tradeWhenComplete: boolean;
   acceptOwned: boolean;
+  // El álbum reparte sobres especiales. Hay que mirarlo junto con
+  // `sticker.qr_only`: la grilla publicada queda cacheada y no se entera cuando
+  // el creador pasa las especiales a sobres comunes.
+  specialActive: boolean;
 }
 
 // Lo que se CACHEA: collection como ARRAY, no Map. Un Map NO sobrevive la
@@ -45,6 +49,7 @@ interface BundleCache {
   dailyMuted: boolean;
   tradeWhenComplete: boolean;
   acceptOwned: boolean;
+  specialActive: boolean;
 }
 
 const EMPTY_CACHE: BundleCache = {
@@ -54,6 +59,7 @@ const EMPTY_CACHE: BundleCache = {
   dailyMuted: false,
   tradeWhenComplete: false,
   acceptOwned: false,
+  specialActive: false,
 };
 
 async function loadSideData(albumId: string): Promise<BundleCache> {
@@ -79,6 +85,7 @@ async function loadSideData(albumId: string): Promise<BundleCache> {
     dailyMuted: !!payload.daily_muted,
     tradeWhenComplete: !!payload.trade_when_complete,
     acceptOwned: !!payload.accept_owned,
+    specialActive: !!payload.special_active,
   };
 }
 
@@ -121,6 +128,7 @@ export function usePlayerAlbumSideData(albumId: string | undefined) {
       dailyMuted: cached?.dailyMuted ?? false,
       tradeWhenComplete: cached?.tradeWhenComplete ?? false,
       acceptOwned: cached?.acceptOwned ?? false,
+      specialActive: cached?.specialActive ?? false,
     };
   }, [q.data]);
 

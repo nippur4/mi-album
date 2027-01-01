@@ -6,7 +6,7 @@
 // redeem_qr → fn_apply_qr_redeem (HMAC verify + grant packs).
 //
 // Contrato:
-//   POST  body: { album_id: string }
+//   POST  body: { album_id: string, kind?: 'special' }
 //   200   { token: string }
 //   4xx   { error: string }
 
@@ -22,9 +22,11 @@ serve(async (req) => {
   if (!authHeader) return jsonError('auth_required', 401);
 
   let albumId: string | undefined;
+  let special = false;
   try {
     const body = await req.json();
     albumId = body?.album_id;
+    special = body?.kind === 'special';
   } catch {
     return jsonError('invalid_body', 400);
   }
@@ -52,8 +54,12 @@ serve(async (req) => {
     return jsonError(`album_not_available_${album.status}`, 403);
   }
 
-  const qrEnabled = (album.pack_config as any)?.qr?.enabled === true;
-  if (!qrEnabled) return jsonError('qr_not_enabled', 422);
+  const packConfig = album.pack_config as any;
+  if (special) {
+    if (packConfig?.special?.enabled !== true) return jsonError('special_not_enabled', 422);
+  } else if (packConfig?.qr?.enabled !== true) {
+    return jsonError('qr_not_enabled', 422);
+  }
 
   const { data: secretRow, error: secErr } = await adminSupabase
     .from('album_qr_secrets')
@@ -66,7 +72,12 @@ serve(async (req) => {
 
   const nonce = crypto.randomUUID();
   const token = await encodeQrToken(
-    { album_id: albumId, nonce, issued_at: new Date().toISOString() },
+    {
+      album_id: albumId,
+      nonce,
+      issued_at: new Date().toISOString(),
+      ...(special ? { kind: 'special' as const } : {}),
+    },
     secretRow.qr_secret,
   );
 

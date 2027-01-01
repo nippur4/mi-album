@@ -4,7 +4,6 @@
 // Si cambia uno, cambiar el otro y redeploy de la Edge Function. La aritmética
 // es intencional: mostrar en la UI los mismos números que el backend calcula.
 
-import type { Sticker } from '@/lib/queries/albums';
 import type { Rarity } from '@/lib/queries/stickers';
 
 // Re-exportado por comodidad de los callers de este módulo. El tipo sale del
@@ -19,77 +18,88 @@ export const STICKER_WEIGHTS: Record<Rarity, number> = {
   legendary: 12,
 };
 
+const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
+
 export interface RarityBreakdown {
   rarity: Rarity;
   count: number;              // cuántas figus hay de esta rareza
-  probPerPick: number;        // 0..1 — prob de que un pick sea esta rareza
-  expectedPerPack: number;    // esperados por sobre (packSize)
+  expectedPerPack: number;    // cuántas de esta rareza trae un sobre en promedio
+  probAny: number;            // 0..1: que el sobre traiga al menos una de esta rareza
+  probSpecific: number;       // 0..1: que el sobre traiga UNA figurita puntual de esta rareza
 }
 
 export interface PackProbability {
-  totalWeight: number;
   packSize: number;
-  byRarity: RarityBreakdown[];
+  byRarity: Record<Rarity, RarityBreakdown>;
 }
 
+// Probabilidad exacta de un sobre. open_pack no repite figuritas dentro del
+// sobre, así que cada extracción depende de las anteriores: recorremos el sobre
+// extracción por extracción guardando la probabilidad de cada combinación
+// "cuántas salieron de cada rareza". Con 10 extracciones y 4 rarezas son a lo
+// sumo 286 combinaciones por paso.
 export function computePackProbability(
-  stickers: Pick<Sticker, 'rarity'>[],
+  stickers: { rarity: Rarity }[],
   packSize: number,
 ): PackProbability {
-  const counts: Record<Rarity, number> = { common: 0, rare: 0, epic: 0, legendary: 0 };
-  for (const s of stickers) counts[s.rarity as Rarity]++;
+  const counts = RARITIES.map((r) => stickers.filter((s) => s.rarity === r).length);
+  const weights = RARITIES.map((r) => STICKER_WEIGHTS[r]);
+  const draws = Math.min(packSize, stickers.length);
 
-  const weightByRarity: Record<Rarity, number> = {
-    common: counts.common * STICKER_WEIGHTS.common,
-    rare: counts.rare * STICKER_WEIGHTS.rare,
-    epic: counts.epic * STICKER_WEIGHTS.epic,
-    legendary: counts.legendary * STICKER_WEIGHTS.legendary,
-  };
-  const totalWeight =
-    weightByRarity.common + weightByRarity.rare + weightByRarity.epic + weightByRarity.legendary;
+  let states = new Map<string, { drawn: number[]; p: number }>();
+  states.set('0,0,0,0', { drawn: [0, 0, 0, 0], p: 1 });
+  for (let d = 0; d < draws; d++) {
+    const next: typeof states = new Map();
+    for (const { drawn, p } of states.values()) {
+      const left = counts.map((c, i) => (c - drawn[i]) * weights[i]);
+      const total = left.reduce((a, b) => a + b, 0);
+      left.forEach((w, i) => {
+        if (w <= 0) return;
+        const after = drawn.map((n, j) => (j === i ? n + 1 : n));
+        const key = after.join(',');
+        const prob = (p * w) / total;
+        const seen = next.get(key);
+        if (seen) seen.p += prob;
+        else next.set(key, { drawn: after, p: prob });
+      });
+    }
+    states = next;
+  }
 
-  const rarities: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
-  const byRarity: RarityBreakdown[] = rarities.map((r) => {
-    const probPerPick = totalWeight > 0 ? weightByRarity[r] / totalWeight : 0;
+  const breakdown = (i: number): RarityBreakdown => {
+    let expectedPerPack = 0;
+    let probAny = 0;
+    for (const { drawn, p } of states.values()) {
+      expectedPerPack += drawn[i] * p;
+      if (drawn[i] > 0) probAny += p;
+    }
     return {
-      rarity: r,
-      count: counts[r],
-      probPerPick,
-      expectedPerPack: probPerPick * packSize,
+      rarity: RARITIES[i],
+      count: counts[i],
+      expectedPerPack,
+      probAny: Math.min(1, probAny),
+      probSpecific: counts[i] > 0 ? Math.min(1, expectedPerPack / counts[i]) : 0,
     };
-  });
+  };
 
-  return { totalWeight, packSize, byRarity };
+  return {
+    packSize,
+    byRarity: {
+      common: breakdown(0),
+      rare: breakdown(1),
+      epic: breakdown(2),
+      legendary: breakdown(3),
+    },
+  };
 }
 
-// Prob de sacar UNA figurita específica en un pick.
-export function probPerPickForSticker(
-  totalWeight: number,
-  rarity: Rarity,
-): number {
-  if (totalWeight <= 0) return 0;
-  return STICKER_WEIGHTS[rarity] / totalWeight;
-}
-
-// Prob de que UNA figurita específica aparezca AL MENOS UNA VEZ en un sobre.
-// Como los picks son independientes con reposición: 1 - (1 - p)^packSize.
-export function probInPackForSticker(
-  totalWeight: number,
-  rarity: Rarity,
-  packSize: number,
-): number {
-  const p = probPerPickForSticker(totalWeight, rarity);
-  return 1 - Math.pow(1 - p, packSize);
-}
-
-// Sobres esperados para que salga UNA copia de esta figurita en promedio.
-// Es 1 / (probPerPick × packSize) ≈ paquetes hasta la primera aparición.
-export function expectedPacksToGetSticker(
-  totalWeight: number,
-  rarity: Rarity,
-  packSize: number,
-): number {
-  const p = probPerPickForSticker(totalWeight, rarity);
-  if (p <= 0) return Infinity;
-  return 1 / (p * packSize);
+// "1 de cada ~33 sobres"; si sale casi siempre, el porcentaje dice más.
+export function formatPackFrequency(prob: number, special = false): string {
+  const packsLabel = special ? 'sobres especiales' : 'sobres';
+  if (prob <= 0) return `no sale en los ${packsLabel}`;
+  if (prob > 0.995) return `en todos los ${packsLabel}`;
+  if (prob > 2 / 3) return `en el ${Math.round(prob * 100)}% de los ${packsLabel}`;
+  const packs = 1 / prob;
+  const n = packs < 10 ? packs.toFixed(1).replace('.0', '').replace('.', ',') : String(Math.round(packs));
+  return `1 de cada ~${n} ${packsLabel}`;
 }

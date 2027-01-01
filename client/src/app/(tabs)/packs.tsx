@@ -113,6 +113,13 @@ export default function PacksTab() {
                   <Text style={styles.subPending}>
                     {row.count} sobre{row.count > 1 ? 's' : ''} sin abrir
                   </Text>
+                  {row.specialCount > 0 && (
+                    <Text style={styles.subSpecial}>
+                      {row.specialCount === row.count
+                        ? row.count === 1 ? 'Es especial' : 'Son especiales'
+                        : `Incluye ${row.specialCount} especial${row.specialCount > 1 ? 'es' : ''}`}
+                    </Text>
+                  )}
                 </View>
                 <View style={styles.actionRed}>
                   <Text style={styles.actionLabelLight}>Abrir</Text>
@@ -234,6 +241,12 @@ const styles = StyleSheet.create({
     color: Colors.red,
     letterSpacing: 1.2,
     fontWeight: '700',
+  },
+  subSpecial: {
+    fontFamily: FontFamily.body,
+    fontSize: FontSize.caption,
+    fontWeight: '700',
+    color: Colors.goldDarker,
   },
   actionRed: {
     backgroundColor: Colors.red,

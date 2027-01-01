@@ -11,6 +11,9 @@ export interface QrPayload {
   album_id: string;
   nonce: string;
   issued_at: string; // ISO timestamp
+  // Solo en el QR de sobres especiales. Sin `kind` es el QR común: así los QR
+  // emitidos antes de que existieran los especiales siguen valiendo.
+  kind?: 'special';
 }
 
 const enc = new TextEncoder();

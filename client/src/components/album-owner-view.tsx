@@ -30,6 +30,7 @@ import { ProgressCard } from '@/components/progress-card';
 import { QrPosterModal } from '@/components/qr-poster-modal';
 import { RequestPublicModal } from '@/components/request-public-modal';
 import { ScreenHeader } from '@/components/screen-header';
+import { SpecialStickersCard } from '@/components/special-stickers-card';
 import { ShareAlbumButton } from '@/components/share-album-button';
 import { StatusBadge } from '@/components/status-badge';
 import { StickerCell, StickerCellEmpty } from '@/components/sticker-cell';
@@ -50,7 +51,7 @@ import {
 } from '@/lib/queries/albums';
 import { useAlbumDownload } from '@/lib/use-album-download';
 import { useSession } from '@/lib/auth';
-import { DEFAULT_PACK_CONFIG, DEFAULT_TRADE_CONFIG, modeFromConfig, type PackConfig, type TradeConfig } from '@/lib/queries/economy';
+import { DEFAULT_PACK_CONFIG, DEFAULT_TRADE_CONFIG, modeFromConfig, specialConfig, type PackConfig, type TradeConfig } from '@/lib/queries/economy';
 import { proFeatureHint } from '@/lib/upsell-copy';
 import {
   buildPages,
@@ -71,7 +72,7 @@ import { useIsPro } from '@/lib/queries/subscriptions';
 import { swapStickerPositions } from '@/lib/queries/stickers';
 import { useDesktopCap } from '@/lib/use-is-desktop';
 import { uploadImage } from '@/lib/queries/uploads';
-import { enableQrForAlbum } from '@/lib/queries/qr';
+import { enableQrForAlbum, type QrKind } from '@/lib/queries/qr';
 import { errorMessage } from '@/lib/errors';
 import { padStickerNumber } from '@/lib/text';
 
@@ -101,7 +102,7 @@ export function OwnerAlbumView({ album, stickers, refetch }: Props) {
   // Error de publicar inline: Alert.alert es no-op en web, así que el fallo se
   // tragaba y "no pasaba nada". Ahora se muestra debajo del botón.
   const [publishError, setPublishError] = useState<string | null>(null);
-  const [showQr, setShowQr] = useState(false);
+  const [showQr, setShowQr] = useState<QrKind | null>(null);
   const [enablingQr, setEnablingQr] = useState(false);
   const [presetFor, setPresetFor] = useState<'cover' | 'pack' | null>(null);
   const [editingTotal, setEditingTotal] = useState(false);
@@ -157,6 +158,14 @@ export function OwnerAlbumView({ album, stickers, refetch }: Props) {
     ...((album.trade_config as Partial<TradeConfig>) ?? {}),
   };
   const economyMode = modeFromConfig(packConfig);
+  const special = specialConfig(album);
+  const { specialStickers, commonStickers } = useMemo(
+    () => ({
+      specialStickers: stickers.filter((s) => s.qr_only),
+      commonStickers: stickers.filter((s) => !s.qr_only),
+    }),
+    [stickers],
+  );
 
   const items: ChecklistItem[] = [
     { label: 'Nombre y cantidad', done: true },
@@ -167,6 +176,14 @@ export function OwnerAlbumView({ album, stickers, refetch }: Props) {
       done: stickers.length >= album.total_stickers,
       hint: `${stickers.length} / ${album.total_stickers}`,
     },
+    // Mismo criterio que fn_publish_album: al menos una especial y una común.
+    ...(special.enabled
+      ? [{
+          label: 'Marcar figuritas especiales',
+          done: isPro && specialStickers.length > 0 && commonStickers.length > 0,
+          hint: isPro ? `${specialStickers.length} marcadas` : 'Requiere Pro',
+        }]
+      : []),
     {
       label: 'Cómo se consiguen las figuritas',
       done: economyMode !== 'none',
@@ -378,7 +395,7 @@ export function OwnerAlbumView({ album, stickers, refetch }: Props) {
             isPro={isPro}
             qrEnabled={(album.pack_config as any)?.qr?.enabled === true}
             enabling={enablingQr}
-            onShow={() => setShowQr(true)}
+            onShow={() => setShowQr('common')}
             onEnable={async () => {
               setEnablingQr(true);
               try {
@@ -476,6 +493,14 @@ export function OwnerAlbumView({ album, stickers, refetch }: Props) {
             </View>
           </>
         )}
+
+        <SpecialStickersCard
+          album={album}
+          stickers={stickers}
+          isPro={isPro}
+          onShowQr={() => setShowQr('special')}
+          onChanged={refetch}
+        />
 
         {/* Diseño de hojas: card de entrada con preview real de la hoja. Va
             JUSTO ARRIBA de las figuritas porque la composición y la proporción
@@ -654,6 +679,7 @@ export function OwnerAlbumView({ album, stickers, refetch }: Props) {
                     return (
                       <StickerCell
                         sticker={s}
+                        special={s.qr_only}
                         style={[cellStyle, selected && styles.reorderSelected]}
                         onPress={
                           reorderMode
@@ -746,8 +772,15 @@ export function OwnerAlbumView({ album, stickers, refetch }: Props) {
               sino no tiene sentido calcular nada. */}
           {stickers.length > 0 && economyMode !== 'none' && (
             <PackProbabilityCard
-              stickers={stickers}
+              stickers={commonStickers}
               packSize={packConfig.pack_size ?? 5}
+            />
+          )}
+          {special.enabled && specialStickers.length > 0 && (
+            <PackProbabilityCard
+              stickers={specialStickers}
+              packSize={special.packSize}
+              special
             />
           )}
         </View>
@@ -843,10 +876,11 @@ export function OwnerAlbumView({ album, stickers, refetch }: Props) {
       />
 
       <QrPosterModal
-        visible={showQr}
+        visible={showQr !== null}
+        kind={showQr ?? 'common'}
         albumId={album.id}
         albumName={album.name}
-        onClose={() => setShowQr(false)}
+        onClose={() => setShowQr(null)}
       />
 
       <RequestPublicModal

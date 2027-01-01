@@ -17,6 +17,8 @@ export interface PendingPackRow {
   cover_thumb_key: string | null;
   pack_thumb_key: string | null;
   count: number;
+  // Cuántos de `count` son sobres especiales.
+  specialCount: number;
 }
 
 export interface PlayableAlbumRow {
@@ -54,6 +56,7 @@ export function useMyPacksTabData() {
         cover_thumb_key: r.cover_thumb_key,
         pack_thumb_key: r.pack_thumb_key,
         count: Number(r.pending_count ?? 0),
+        specialCount: Number(r.special_count ?? 0),
       }));
 
       const playable: PlayableAlbumRow[] = ((payload.playable_albums ?? []) as any[]).map((r) => ({

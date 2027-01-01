@@ -16,13 +16,15 @@ import { ImageUploadCard } from '@/components/image-upload-card';
 import { RarityInfoLine } from '@/components/rarity-info-line';
 import { RarityPills } from '@/components/rarity-pills';
 import { proFeatureHint } from '@/lib/upsell-copy';
+import { SpecialStickerToggle } from '@/components/special-sticker-toggle';
 import { ScreenHeader } from '@/components/screen-header';
 import { Stepper } from '@/components/stepper';
 import { TextInput } from '@/components/text-input';
 import { Colors, FontFamily, FontSize, Spacing } from '@/constants/theme';
 import { albumNumberStart, useAlbumDetail, type Sticker } from '@/lib/queries/albums';
 import { cellAspectCrop } from '@/lib/page-config';
-import { addSticker, cacheStickerAdded, type Rarity } from '@/lib/queries/stickers';
+import { specialConfig } from '@/lib/queries/economy';
+import { addSticker, cacheStickerAdded, setStickerQrOnly, type Rarity } from '@/lib/queries/stickers';
 import { useIsPro } from '@/lib/queries/subscriptions';
 import { uploadImage, type UploadedKeys } from '@/lib/queries/uploads';
 import { qk } from '@/lib/query-client';
@@ -52,6 +54,7 @@ export default function NewStickerScreen() {
   });
   const [name, setName] = useState('');
   const [rarity, setRarity] = useState<Rarity>('common');
+  const [qrOnly, setQrOnly] = useState(false);
   const [keys, setKeys] = useState<UploadedKeys | null>(null);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -76,6 +79,9 @@ export default function NewStickerScreen() {
   useEffect(() => {
     if (!isPro && rarity !== 'common') setRarity('common');
   }, [isPro, rarity]);
+
+  const canBeSpecial = isPro && specialConfig(album).enabled;
+  const special = canBeSpecial && qrOnly;
 
   const max = album ? numberStart + album.total_stickers - 1 : 1;
   const numberTaken = usedNumbers.has(number);
@@ -115,8 +121,8 @@ export default function NewStickerScreen() {
       thumb_key: keys.thumb_key,
       large_key: keys.large_key,
     });
-    setSubmitting(false);
     if (error) {
+      setSubmitting(false);
       Alert.alert('No se pudo cargar', errorMessage(error));
       return;
     }
@@ -124,6 +130,20 @@ export default function NewStickerScreen() {
     // metemos en el cache de la grilla. Sin esto el owner volvía al álbum y la
     // figurita no aparecía hasta vencer el staleTime del detalle + re-enfocar.
     const newId = typeof data === 'string' ? data : null;
+    // La marca de especial va en un segundo paso. Si falla, la figurita ya está
+    // cargada (como común): se avisa en vez de dejar que la vuelva a cargar.
+    let markedSpecial = false;
+    if (special && newId) {
+      const { error: markErr } = await setStickerQrOnly(newId, true);
+      markedSpecial = !markErr;
+      if (markErr) {
+        Alert.alert(
+          'La figurita quedó como común',
+          `Se cargó, pero no se pudo marcar como especial: ${errorMessage(markErr)} Tocala en la grilla para volver a intentarlo.`,
+        );
+      }
+    }
+    setSubmitting(false);
     if (newId) {
       const row: Sticker = {
         id: newId,
@@ -134,6 +154,7 @@ export default function NewStickerScreen() {
         thumb_key: keys.thumb_key,
         large_key: keys.large_key,
         traits: {},
+        qr_only: markedSpecial,
         created_at: new Date().toISOString(),
       };
       cacheStickerAdded(qc, row);
@@ -194,7 +215,7 @@ export default function NewStickerScreen() {
           <View style={styles.field}>
             <Text style={styles.label}>RAREZA</Text>
             <RarityPills value={rarity} onChange={setRarity} />
-            <RarityInfoLine rarity={rarity} packConfig={album?.pack_config as any} />
+            <RarityInfoLine rarity={rarity} album={album} stickers={stickers} special={special} />
           </View>
         ) : (
           <View style={styles.field}>
@@ -204,9 +225,11 @@ export default function NewStickerScreen() {
                 'En el plan Free todas las figuritas son comunes. Las rarezas (rara, épica, legendaria) y la configuración de probabilidades son Pro.',
               )}
             </Text>
-            <RarityInfoLine rarity="common" packConfig={album?.pack_config as any} />
+            <RarityInfoLine rarity="common" album={album} stickers={stickers} special={special} />
           </View>
         )}
+
+        {canBeSpecial && <SpecialStickerToggle value={qrOnly} onChange={setQrOnly} />}
       </ScrollView>
 
       <View

@@ -69,7 +69,9 @@ export const queryClient = new QueryClient({
 // v2: `usePlayerAlbumSideData` pasó a cachear `collection` como array (antes
 // era un Map que no sobrevivía la serialización → crash en frío). Descartamos
 // el cache v1 para no rehidratar el Map roto (`{}`) en dispositivos ya usados.
-export const PERSIST_BUSTER = 'v2';
+// v3: `stickers.qr_only` (0093). La grilla publicada se cachea sin vencimiento:
+// sin descartarla, las figuritas guardadas antes no traerían la columna.
+export const PERSIST_BUSTER = 'v3';
 
 // Antigüedad máxima del blob persistido: si la app no se abrió en >24h, se
 // descarta y se refetchea todo fresco (evita servir datos muy viejos o de un

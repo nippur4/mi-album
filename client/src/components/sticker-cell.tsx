@@ -14,6 +14,8 @@ interface Props {
   state?: 'pasted' | 'to_paste';
   // Si > 0, hay repetidas adicionales.
   extraCount?: number;
+  // Marca "ESPECIAL" (vista del dueño): solo sale en sobres especiales.
+  special?: boolean;
   onPress?: () => void;
   // Override de estilos (se aplica al final para pisar aspectRatio, etc.).
   // Se usa desde AlbumPager para forzar orientación landscape en algunos layouts.
@@ -24,7 +26,7 @@ interface Props {
 //   - state='pasted' (default): pegada en el álbum, borde de rareza
 //   - state='to_paste': tengo sin pegar (gold, tap para pegar)
 //   - extraCount>0: badge REPE ×N abajo-derecha
-export function StickerCell({ sticker, state = 'pasted', extraCount = 0, onPress, style }: Props) {
+export function StickerCell({ sticker, state = 'pasted', extraCount = 0, special, onPress, style }: Props) {
   // En celdas grandes (layouts 2x2/2x3, desktop) el thumb de 512 se estira y
   // las figuritas con texto (fichas) se hacen ilegibles. Medimos la celda y,
   // si supera los px físicos del thumb, cambiamos a la versión large. El
@@ -48,6 +50,11 @@ export function StickerCell({ sticker, state = 'pasted', extraCount = 0, onPress
       <View style={styles.numberBadge}>
         <Text style={styles.number}>{padStickerNumber(sticker.number)}</Text>
       </View>
+      {special && (
+        <View style={styles.specialBadge}>
+          <Text style={styles.toPasteText} numberOfLines={1}>ESPECIAL</Text>
+        </View>
+      )}
       {state === 'to_paste' ? (
         <View style={styles.toPasteBadge}>
           <Text style={styles.toPasteText}>
@@ -82,14 +89,21 @@ export function StickerCellEmpty({ number, showPlus, onPress, style }: EmptyCell
 // Placeholder de figurita faltante en la grilla del user (silueta gris).
 interface MissingCellProps {
   number: number;
+  // Marca "SOLO POR QR": sale en sobres especiales, no en los comunes.
+  qrOnly?: boolean;
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
 }
-export function StickerCellMissing({ number, onPress, style }: MissingCellProps) {
+export function StickerCellMissing({ number, qrOnly, onPress, style }: MissingCellProps) {
   return (
     <Pressable onPress={onPress} style={[styles.cellMissing, style]}>
       <Text style={styles.missingNumber}>{padStickerNumber(number)}</Text>
       <View style={styles.silhouette} />
+      {qrOnly && (
+        <View style={styles.qrOnlyBadge}>
+          <Text style={[styles.toPasteText, styles.qrOnlyText]}>SOLO POR QR</Text>
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -153,6 +167,27 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.gold,
     borderRadius: 4,
   },
+  specialBadge: {
+    position: 'absolute',
+    bottom: 4,
+    left: 4,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    backgroundColor: Colors.gold,
+    borderRadius: 4,
+  },
+  // De borde a borde: en celdas angostas el texto baja a dos líneas.
+  qrOnlyBadge: {
+    position: 'absolute',
+    bottom: 4,
+    left: 4,
+    right: 4,
+    paddingHorizontal: 2,
+    paddingVertical: 2,
+    backgroundColor: Colors.gold,
+    borderRadius: 4,
+  },
+  qrOnlyText: { textAlign: 'center' },
   toPasteText: {
     fontFamily: FontFamily.mono,
     fontSize: 9,

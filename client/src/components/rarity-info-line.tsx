@@ -1,51 +1,62 @@
+import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Colors, FontFamily, FontSize, Spacing } from '@/constants/theme';
-import type { PackConfig } from '@/lib/queries/economy';
+import { computePackProbability, formatPackFrequency } from '@/lib/pack-probability';
+import type { Album, Sticker } from '@/lib/queries/albums';
+import { DEFAULT_PACK_CONFIG, specialConfig, type PackConfig } from '@/lib/queries/economy';
 import type { Rarity } from '@/lib/queries/stickers';
-
-// Probabilidades default si el álbum aún no las customizó.
-// Coinciden con los defaults del backend (open_pack Edge Function).
-const DEFAULT_RARITY_PROBS: Record<Rarity, number> = {
-  common: 50,
-  rare: 27,
-  epic: 15,
-  legendary: 8,
-};
+import { RARITY_LABEL } from '@/lib/rarity';
 
 interface Props {
   rarity: Rarity;
-  packConfig?: PackConfig | null;
+  album: Album | null;
+  stickers: Sticker[];
+  // La figurita que se está editando: ya está en `stickers` con su rareza
+  // guardada, hay que contarla una sola vez y con la elegida ahora.
+  editingId?: string;
+  // Especial: compite solo contra las demás especiales, en su propio sobre.
+  special?: boolean;
 }
 
-// Una línea explicando qué implica la rareza para el owner: % de salida en
-// sobres + cuántos sobres en promedio para sacar una. La cantidad esperada
-// por sobre es prob * pack_size; si >= 1 sale en cada sobre, si no decimos
-// "1 cada N sobres".
-export function RarityInfoLine({ rarity, packConfig }: Props) {
-  const probs = (packConfig as any)?.rarity_probs ?? DEFAULT_RARITY_PROBS;
-  const packSize = packConfig?.pack_size ?? 5;
-  const prob = (probs[rarity] ?? DEFAULT_RARITY_PROBS[rarity]) as number;
-  const expectedPerPack = (prob / 100) * packSize;
+// Qué implica la rareza elegida: cada cuántos sobres sale ESTA figurita y cada
+// cuántos sale alguna de su rareza. Sale del mismo sorteo que usa open_pack, con
+// las figuritas cargadas, así que cambia a medida que se completa el álbum.
+export function RarityInfoLine({ rarity, album, stickers, editingId, special = false }: Props) {
+  const packConfig = album?.pack_config as Partial<PackConfig> | null | undefined;
+  const packSize = special
+    ? specialConfig(album).packSize
+    : packConfig?.pack_size ?? DEFAULT_PACK_CONFIG.pack_size!;
+  const total = album?.total_stickers ?? 0;
 
-  let frequency: string;
-  if (expectedPerPack >= 1.5) {
-    const perPack = Math.round(expectedPerPack);
-    frequency = `~${perPack} por sobre en promedio`;
-  } else if (expectedPerPack >= 0.8) {
-    frequency = 'casi 1 por sobre';
-  } else {
-    const sobres = Math.round(1 / expectedPerPack);
-    frequency = `1 cada ~${sobres} sobres`;
-  }
+  const { row, loaded } = useMemo(() => {
+    const others = stickers.filter((s) => s.id !== editingId);
+    const pool = [...others.filter((s) => !!s.qr_only === special), { rarity }];
+    return {
+      row: computePackProbability(pool, packSize).byRarity[rarity],
+      loaded: others.length + 1,
+    };
+  }, [stickers, editingId, rarity, packSize, special]);
+
+  // Sin el álbum todavía, el número saldría de una sola figurita.
+  if (!album) return null;
 
   return (
     <View style={styles.box}>
       <Text style={styles.text}>
-        <Text style={styles.strong}>{prob}%</Text> de probabilidad por figurita
-        <Text style={styles.dim}> · </Text>
-        {frequency}
+        Esta figurita: <Text style={styles.strong}>{formatPackFrequency(row.probSpecific, special)}</Text>
       </Text>
+      {row.count > 1 && (
+        <Text style={styles.text}>
+          Alguna {RARITY_LABEL[rarity].toLowerCase()}:{' '}
+          <Text style={styles.strong}>{formatPackFrequency(row.probAny, special)}</Text>
+        </Text>
+      )}
+      {loaded < total && (
+        <Text style={styles.dim}>
+          Contando esta, con {loaded} de {total} figuritas. Va a cambiar a medida que cargues más.
+        </Text>
+      )}
     </View>
   );
 }
@@ -57,6 +68,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
     padding: Spacing.sm,
+    gap: 2,
   },
   text: {
     fontFamily: FontFamily.body,
@@ -70,6 +82,9 @@ const styles = StyleSheet.create({
     color: Colors.ink,
   },
   dim: {
+    fontFamily: FontFamily.body,
+    fontSize: FontSize.caption,
+    marginTop: 2,
     color: Colors.muted,
   },
 });

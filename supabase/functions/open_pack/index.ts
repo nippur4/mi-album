@@ -43,6 +43,7 @@ interface Sticker {
   name: string;
   rarity: Rarity;
   large_key: string;
+  qr_only: boolean;
 }
 
 serve(async (req) => {
@@ -76,7 +77,7 @@ serve(async (req) => {
   // 1. Cargar el pack (RLS asegura que sea del caller).
   const { data: pack, error: packErr } = await supabase
     .from('packs')
-    .select('id, album_id, opened_at')
+    .select('id, album_id, opened_at, special')
     .eq('id', pack_id)
     .maybeSingle();
 
@@ -97,13 +98,10 @@ serve(async (req) => {
     return jsonError(`album_not_available_${album.status}`, 403);
   }
 
-  const configuredSize = album.pack_config?.pack_size;
-  const packSize = clampPackSize(configuredSize);
-
   // 3. Cargar todos los stickers del álbum.
   const { data: stickers, error: stkErr } = await supabase
     .from('stickers')
-    .select('id, number, name, rarity, large_key')
+    .select('id, number, name, rarity, large_key, qr_only')
     .eq('album_id', pack.album_id);
 
   if (stkErr) return jsonError(stkErr.message, 500);
@@ -115,7 +113,11 @@ serve(async (req) => {
   //    rareza pero SIN reemplazo, así una misma figurita no se repite en el
   //    mismo sobre. Si el álbum tuviera menos figuritas que el tamaño del sobre,
   //    se entregan tantas únicas como haya.
-  const picked = pickPack(stickers as Sticker[], packSize);
+  //    Los sobres especiales sortean solo entre las especiales; el resto, solo
+  //    entre las normales.
+  const { pool, size } = poolFor(stickers as Sticker[], pack.special === true, album.pack_config);
+  if (pool.length === 0) return jsonError('no_stickers_in_album', 422);
+  const picked = pickPack(pool, size);
 
   // 5. Persistir transaccionalmente vía RPC. Con service_role: si el jugador
   //    pudiera llamarla, elegiría qué figuritas le tocan. La RPC igual valida
@@ -155,6 +157,24 @@ serve(async (req) => {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+// Entre qué figuritas se sortea y cuántas trae el sobre. Si un sobre especial no
+// encuentra especiales es que el dueño las liberó recién: se abre como común.
+function poolFor(
+  stickers: Sticker[],
+  special: boolean,
+  // deno-lint-ignore no-explicit-any
+  packConfig: any,
+): { pool: Sticker[]; size: number } {
+  if (special) {
+    const pool = stickers.filter((s) => s.qr_only);
+    if (pool.length > 0) return { pool, size: clampPackSize(packConfig?.special?.pack_size ?? 1) };
+  }
+  return {
+    pool: stickers.filter((s) => !s.qr_only),
+    size: clampPackSize(packConfig?.pack_size),
+  };
+}
 
 function clampPackSize(configured: unknown): number {
   if (typeof configured !== 'number' || !Number.isFinite(configured)) {

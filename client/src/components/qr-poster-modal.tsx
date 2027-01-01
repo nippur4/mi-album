@@ -5,17 +5,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
-import { generateQrToken } from '@/lib/queries/qr';
+import { generateQrToken, type QrKind } from '@/lib/queries/qr';
 import { errorMessage } from '@/lib/errors';
 
 interface Props {
   visible: boolean;
   albumId: string;
   albumName: string;
+  kind?: QrKind;
   onClose: () => void;
 }
 
-export function QrPosterModal({ visible, albumId, albumName, onClose }: Props) {
+export function QrPosterModal({ visible, albumId, albumName, kind = 'common', onClose }: Props) {
   const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -28,17 +29,19 @@ export function QrPosterModal({ visible, albumId, albumName, onClose }: Props) {
     }
     setLoading(true);
     setError(null);
-    generateQrToken(albumId)
+    generateQrToken(albumId, kind)
       .then((t) => setToken(t))
       .catch((err) => setError(errorMessage(err)))
       .finally(() => setLoading(false));
-  }, [visible, albumId]);
+  }, [visible, albumId, kind]);
+
+  const special = kind === 'special';
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
         <View style={styles.header}>
-          <Text style={styles.kicker}>QR DE SOBRES</Text>
+          <Text style={styles.kicker}>{special ? '★ QR DE SOBRES ESPECIALES ★' : 'QR DE SOBRES'}</Text>
           <Text style={styles.title} numberOfLines={2}>{albumName.toUpperCase()}</Text>
         </View>
 
@@ -61,11 +64,14 @@ export function QrPosterModal({ visible, albumId, albumName, onClose }: Props) {
 
         <View style={styles.body}>
           <Text style={styles.hint}>
-            Mostralo a los jugadores para que escaneen con la app y reciban sobres.
+            {special
+              ? 'Mostralo a los jugadores para que escaneen con la app y reciban un sobre especial.'
+              : 'Mostralo a los jugadores para que escaneen con la app y reciban sobres.'}
           </Text>
           <Text style={styles.hintSmall}>
-            Cada jugador puede escanear una vez por día (según el cooldown configurado).
-            Si querés invalidar este QR, rotá el secret en la configuración del álbum.
+            {special
+              ? 'Cada jugador puede escanearlo una vez por día, aparte del QR común. Deja de funcionar cuando pases las especiales a sobres comunes.'
+              : 'Cada jugador puede escanear una vez por día (según el cooldown configurado). Si querés invalidar este QR, rotá el secret en la configuración del álbum.'}
           </Text>
         </View>
 

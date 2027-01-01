@@ -49,7 +49,7 @@ export function ViewStickerView({ sticker, albumName, albumTotal }: Props) {
   // El bundle player devuelve collection + packs + daily. Acá solo usamos
   // collection, pero comparte cache con album-user-view — si el user viene
   // desde ahí, no hay round trip extra.
-  const { collection } = usePlayerAlbumSideData(sticker.album_id);
+  const { collection, specialActive } = usePlayerAlbumSideData(sticker.album_id);
   const { status: tradeLimit } = useTradeLimitStatus(sticker.album_id);
   const tradesDisabled = tradeLimit?.enabled === false;
   const entry = collection.get(sticker.id);
@@ -250,6 +250,11 @@ export function ViewStickerView({ sticker, albumName, albumTotal }: Props) {
           ) : (
             <View style={[styles.statusBadge, { backgroundColor: Colors.paper3 }]}>
               <Text style={[styles.statusBadgeText, { color: Colors.inkSoft }]}>Te falta</Text>
+            </View>
+          )}
+          {!owned && specialActive && sticker.qr_only && (
+            <View style={[styles.statusBadge, { backgroundColor: Colors.gold }]}>
+              <Text style={[styles.statusBadgeText, { color: Colors.ink }]}>Solo por QR</Text>
             </View>
           )}
           {quantity > 0 && (

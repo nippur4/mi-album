@@ -2,8 +2,8 @@
 // Sirve para que el owner vea qué tan bien queda su distribución de figuritas
 // dado el algoritmo del backend (peso por figurita, ver lib/pack-probability).
 //
-// Tap → abre un modal con el detalle figurita-por-figurita: prob por pick,
-// prob por sobre completo, y sobres esperados para conseguir una copia.
+// Tap → abre un modal con el detalle figurita-por-figurita: prob por sobre y
+// sobres esperados para conseguir una copia.
 
 import Feather from '@expo/vector-icons/Feather';
 import { useMemo, useState } from 'react';
@@ -15,8 +15,7 @@ import { Colors, FontFamily, FontSize, Radius, RarityFrame, Spacing } from '@/co
 import type { Sticker } from '@/lib/queries/albums';
 import {
   computePackProbability,
-  expectedPacksToGetSticker,
-  probInPackForSticker,
+  type PackProbability,
   type Rarity,
 } from '@/lib/pack-probability';
 import { RARITY_LABEL, RARITY_ORDER } from '@/lib/rarity';
@@ -25,14 +24,16 @@ import { padStickerNumber } from '@/lib/text';
 interface Props {
   stickers: Sticker[];
   packSize: number;
+  // Sobre especial: `stickers` trae solo las especiales.
+  special?: boolean;
 }
 
-export function PackProbabilityCard({ stickers, packSize }: Props) {
+export function PackProbabilityCard({ stickers, packSize, special }: Props) {
   const [detailOpen, setDetailOpen] = useState(false);
   const prob = useMemo(() => computePackProbability(stickers, packSize), [stickers, packSize]);
 
   // Sin figuritas cargadas no hay nada que calcular.
-  if (stickers.length === 0 || prob.totalWeight === 0) return null;
+  if (stickers.length === 0) return null;
 
   return (
     <>
@@ -41,12 +42,12 @@ export function PackProbabilityCard({ stickers, packSize }: Props) {
         style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
       >
         <View style={styles.head}>
-          <Text style={styles.label}>QUÉ ESPERAR EN CADA SOBRE</Text>
+          <Text style={styles.label}>{special ? 'QUÉ ESPERAR EN CADA SOBRE ESPECIAL' : 'QUÉ ESPERAR EN CADA SOBRE'}</Text>
           <Feather name="chevron-right" size={18} color={Colors.muted} />
         </View>
         <View style={styles.rows}>
           {RARITY_ORDER.map((r) => {
-            const row = prob.byRarity.find((b) => b.rarity === r)!;
+            const row = prob.byRarity[r];
             const zero = row.count === 0;
             return (
               <View key={r} style={styles.row}>
@@ -71,7 +72,8 @@ export function PackProbabilityCard({ stickers, packSize }: Props) {
         onClose={() => setDetailOpen(false)}
         stickers={stickers}
         packSize={packSize}
-        totalWeight={prob.totalWeight}
+        special={special}
+        prob={prob}
       />
     </>
   );
@@ -84,13 +86,15 @@ function DetailModal({
   onClose,
   stickers,
   packSize,
-  totalWeight,
+  special,
+  prob,
 }: {
   visible: boolean;
   onClose: () => void;
   stickers: Sticker[];
   packSize: number;
-  totalWeight: number;
+  special?: boolean;
+  prob: PackProbability;
 }) {
   const rows = useMemo(() => {
     const rarityRank: Record<Rarity, number> = { legendary: 0, epic: 1, rare: 2, common: 3 };
@@ -110,8 +114,7 @@ function DetailModal({
       footer={<Button label="Cerrar" onPress={onClose} />}
     >
           <Text style={styles.subtitle}>
-            En cada sobre de {packSize}, esta es la chance de que aparezca cada figurita al
-            menos una vez, y cuántos sobres necesitás en promedio para verla.
+            En cada sobre {special ? 'especial ' : ''}de {packSize}, esta es la chance de que aparezca cada figurita, y cuántos sobres necesitás en promedio para verla.
           </Text>
 
           <View style={styles.header}>
@@ -126,8 +129,8 @@ function DetailModal({
             initialNumToRender={20}
             renderItem={({ item }) => {
               const rarity = item.rarity as Rarity;
-              const inPack = probInPackForSticker(totalWeight, rarity, packSize);
-              const expected = expectedPacksToGetSticker(totalWeight, rarity, packSize);
+              const inPack = prob.byRarity[rarity].probSpecific;
+              const expected = 1 / inPack;
               return (
                 <View style={styles.detailRow}>
                   <View style={[{ flex: 2 }, styles.stickerCell]}>

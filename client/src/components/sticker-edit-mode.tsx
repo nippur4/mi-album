@@ -15,15 +15,17 @@ import { Button } from '@/components/button';
 import { ImageUploadCard } from '@/components/image-upload-card';
 import { RarityInfoLine } from '@/components/rarity-info-line';
 import { RarityPills } from '@/components/rarity-pills';
+import { SpecialStickerToggle } from '@/components/special-sticker-toggle';
 import { ScreenHeader } from '@/components/screen-header';
 import { TextInput } from '@/components/text-input';
 import { Colors, FontFamily, FontSize, Spacing } from '@/constants/theme';
-import type { Sticker } from '@/lib/queries/albums';
-import type { PackConfig } from '@/lib/queries/economy';
+import { useAlbumDetail, type Sticker } from '@/lib/queries/albums';
+import { specialConfig } from '@/lib/queries/economy';
 import {
   cacheStickerRemoved,
   cacheStickerUpdated,
   deleteSticker,
+  setStickerQrOnly,
   updateSticker,
   type Rarity,
 } from '@/lib/queries/stickers';
@@ -34,19 +36,20 @@ import { errorMessage } from '@/lib/errors';
 
 interface Props {
   sticker: Sticker;
-  packConfig?: PackConfig | null;
 }
 
 // Vista de edición de figurita para el owner del álbum (solo en draft).
-export function EditStickerView({ sticker, packConfig }: Props) {
+export function EditStickerView({ sticker }: Props) {
   const router = useRouter();
   const qc = useQueryClient();
   const insets = useSafeAreaInsets();
   const desktopCap = useDesktopCap(560);
   const { isPro } = useIsPro();
+  const { album, stickers } = useAlbumDetail(sticker.album_id);
 
   const [name, setName] = useState('');
   const [rarity, setRarity] = useState<Rarity>('common');
+  const [qrOnly, setQrOnly] = useState(false);
   const [pendingKeys, setPendingKeys] = useState<UploadedKeys | null>(null);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -59,6 +62,7 @@ export function EditStickerView({ sticker, packConfig }: Props) {
   useEffect(() => {
     setName(sticker.name);
     setRarity(sticker.rarity);
+    setQrOnly(!!sticker.qr_only);
   }, [sticker]);
 
   useEffect(() => {
@@ -91,21 +95,37 @@ export function EditStickerView({ sticker, packConfig }: Props) {
       thumb_key: pendingKeys?.thumb_key,
       large_key: pendingKeys?.large_key,
     });
-    setSaving(false);
     if (error) {
+      setSaving(false);
       Alert.alert('No se pudo guardar', errorMessage(error));
       return;
     }
-    // Parche del cache con lo que acabamos de guardar: si no, al volver la
-    // grilla seguía mostrando el nombre/rareza/imagen viejos hasta que el
-    // detalle venciera su staleTime y la pantalla recuperara el foco.
-    cacheStickerUpdated(qc, {
+    const saved: Sticker = {
       ...sticker,
       name: trimmed,
       rarity,
       thumb_key: pendingKeys?.thumb_key ?? sticker.thumb_key,
       large_key: pendingKeys?.large_key ?? sticker.large_key,
-    });
+    };
+    // La marca de especial es otra RPC: si falla, el resto ya quedó guardado.
+    if (qrOnly !== !!sticker.qr_only) {
+      const { error: markErr } = await setStickerQrOnly(sticker.id, qrOnly);
+      if (markErr) {
+        setSaving(false);
+        cacheStickerUpdated(qc, saved);
+        Alert.alert(
+          'Falta un paso',
+          `Guardamos los demás cambios, pero no si es especial: ${errorMessage(markErr)}`,
+        );
+        return;
+      }
+      saved.qr_only = qrOnly;
+    }
+    setSaving(false);
+    // Parche del cache con lo que acabamos de guardar: si no, al volver la
+    // grilla seguía mostrando el nombre/rareza/imagen viejos hasta que el
+    // detalle venciera su staleTime y la pantalla recuperara el foco.
+    cacheStickerUpdated(qc, saved);
     router.back();
   }
 
@@ -156,7 +176,7 @@ export function EditStickerView({ sticker, packConfig }: Props) {
           <View style={styles.field}>
             <Text style={styles.label}>RAREZA</Text>
             <RarityPills value={rarity} onChange={setRarity} />
-            <RarityInfoLine rarity={rarity} packConfig={packConfig} />
+            <RarityInfoLine rarity={rarity} album={album} stickers={stickers} editingId={sticker.id} special={qrOnly} />
           </View>
         ) : (
           <View style={styles.field}>
@@ -164,8 +184,17 @@ export function EditStickerView({ sticker, packConfig }: Props) {
             <Text style={styles.proHint}>
               En el plan Free todas las figuritas son comunes.
             </Text>
-            <RarityInfoLine rarity="common" packConfig={packConfig} />
+            <RarityInfoLine rarity="common" album={album} stickers={stickers} editingId={sticker.id} special={qrOnly} />
           </View>
+        )}
+
+        {/* Sin Pro solo se puede desmarcar una que ya era especial. */}
+        {specialConfig(album).enabled && (isPro || sticker.qr_only) && (
+          <SpecialStickerToggle
+            value={qrOnly}
+            onChange={setQrOnly}
+            disabled={saving || (!isPro && !qrOnly)}
+          />
         )}
       </ScrollView>
 

@@ -6,7 +6,6 @@ import { ScreenHeader } from '@/components/screen-header';
 import { Colors, FontFamily, FontSize, Spacing } from '@/constants/theme';
 import { useSession } from '@/lib/auth';
 import { useAlbumRow } from '@/lib/queries/albums';
-import type { PackConfig } from '@/lib/queries/economy';
 import { useSticker } from '@/lib/queries/stickers';
 
 import { EditStickerView } from '@/components/sticker-edit-mode';
@@ -49,10 +48,7 @@ export default function StickerDetailScreen() {
     session?.user.id === album.owner_id && album.status === 'draft';
 
   return isOwnerDraft ? (
-    <EditStickerView
-      sticker={sticker}
-      packConfig={album.pack_config as unknown as PackConfig | null}
-    />
+    <EditStickerView sticker={sticker} />
   ) : (
     <ViewStickerView
       sticker={sticker}

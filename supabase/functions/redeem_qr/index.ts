@@ -6,7 +6,7 @@
 //
 // Contrato:
 //   POST  body: { token: string }
-//   200   { packs, next_available_at, joined, welcome_packs, album_id }
+//   200   { packs, next_available_at, joined, welcome_packs, special, album_id }
 //   4xx   { error: string }
 
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
@@ -82,6 +82,8 @@ serve(async (req) => {
     {
       p_user: callerId,
       p_album_id: payload.album_id,
+      // Va dentro de lo firmado: el jugador no puede convertir un QR en otro.
+      p_special: payload.kind === 'special',
     },
   );
 
@@ -89,6 +91,7 @@ serve(async (req) => {
     const status = rpcErr.code === 'P0097' ? 429
       : rpcErr.code === 'P0095' ? 403
       : rpcErr.code === 'P0096' ? 422
+      : rpcErr.code === 'P0220' ? 422
       : rpcErr.code === 'P0082' ? 403
       : rpcErr.code === 'P0002' ? 404
       : 500;

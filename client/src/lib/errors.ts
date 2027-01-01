@@ -58,6 +58,10 @@ export type AppErrorKey =
   // QR
   | 'qr_not_enabled'
   | 'qr_on_cooldown'
+  | 'special_not_enabled'
+  | 'special_stickers_required'
+  | 'normal_stickers_required'
+  | 'special_pack_size_invalid'
   | 'owner_cannot_redeem_own_qr'
   // Trades
   | 'offer_not_found'
@@ -153,6 +157,10 @@ const SQLSTATE_TO_KEY: Record<string, AppErrorKey> = {
   P0201: 'album_protected',
   P0210: 'ad_limit_reached',
   P0211: 'ad_not_available',
+  P0220: 'special_not_enabled',
+  P0221: 'special_stickers_required',
+  P0222: 'normal_stickers_required',
+  P0223: 'special_pack_size_invalid',
   P0304: 'album_blocked',
 };
 
@@ -226,6 +234,10 @@ export const ERROR_COPY: Record<AppErrorKey, string> = {
   not_member: 'Primero unite al álbum.',
   qr_not_enabled: 'El QR de sobres no está habilitado.',
   qr_on_cooldown: 'Volvé a escanear más tarde.',
+  special_not_enabled: 'Este álbum no tiene sobres especiales activos.',
+  special_stickers_required: 'Activaste los sobres especiales pero no marcaste ninguna figurita. Marcá al menos una o desactivalos.',
+  normal_stickers_required: 'Todas las figuritas están marcadas como especiales. Dejá al menos una común.',
+  special_pack_size_invalid: 'El sobre especial puede traer 1, 3 o 5 figuritas.',
   owner_cannot_redeem_own_qr: 'No podés escanear el QR de tu propio álbum.',
   offer_not_found: 'No encontramos esa oferta.',
   offer_not_pending: 'Esa oferta ya no está pendiente.',

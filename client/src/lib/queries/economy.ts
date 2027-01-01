@@ -4,6 +4,7 @@
 // trade_config completo (cualquiera puede ser null para no tocarse). El
 // gate de pro al habilitar QR se enforza server-side.
 
+import type { Album } from '@/lib/queries/albums';
 import { supabase } from '@/lib/supabase';
 
 export type DeliveryMode = 'daily' | 'qr' | 'both' | 'none';
@@ -13,6 +14,9 @@ export interface PackConfig {
   qr: { enabled: boolean; count: number; cooldown_hours: number };
   welcome?: { enabled: boolean; count: number };
   pack_size?: number;
+  // Sobres especiales (Pro). No se guarda con updateAlbumEconomy: el server
+  // ignora esta sección ahí. Se toca con setAlbumSpecial / releaseAlbumSpecials.
+  special?: { enabled: boolean; pack_size: number; count: number; cooldown_hours: number };
 }
 
 // trade_config default: enabled sin límite. Free NO puede editar esto (el
@@ -37,6 +41,8 @@ export const DEFAULT_TRADE_CONFIG: TradeConfig = {
 
 // Opciones de UI para pack size (todos), welcome free vs pro, y trade limits.
 export const PACK_SIZE_OPTIONS = [1, 3, 5, 7, 10] as const;
+
+export const SPECIAL_PACK_SIZE_OPTIONS = [1, 3, 5] as const;
 
 export const WELCOME_FREE_OPTIONS = [0, 1, 3] as const;
 export const WELCOME_PRO_OPTIONS = [0, 1, 3, 5, 7, 10] as const;
@@ -90,4 +96,25 @@ export async function updateAlbumEconomy(
     p_pack_config: packConfig as any,
     p_trade_config: tradeConfig ? (tradeConfig as any) : null,
   });
+}
+
+// Estado de los especiales de un álbum, con el tamaño por defecto si nunca se usó.
+export function specialConfig(album: Pick<Album, 'pack_config'> | null | undefined) {
+  const special = (album?.pack_config as Partial<PackConfig> | null | undefined)?.special;
+  return { enabled: special?.enabled === true, packSize: special?.pack_size ?? 1 };
+}
+
+// Activa (o cambia el tamaño) / desactiva los especiales. Solo en borrador.
+// Desactivar desmarca todas las figuritas.
+export async function setAlbumSpecial(albumId: string, enabled: boolean, packSize: number) {
+  return supabase.rpc('fn_set_album_special', {
+    p_album_id: albumId,
+    p_enabled: enabled,
+    p_pack_size: packSize,
+  });
+}
+
+// Pasa todas las especiales a sobres comunes. Solo publicado y sin vuelta atrás.
+export async function releaseAlbumSpecials(albumId: string) {
+  return supabase.rpc('fn_release_album_specials', { p_album_id: albumId });
 }

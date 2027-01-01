@@ -67,6 +67,7 @@ export function UserAlbumView({ album, stickers }: Props) {
     packsAvailable: packsCount,
     daily,
     dailyMuted,
+    specialActive,
     refetch: refetchSideData,
   } = usePlayerAlbumSideData(album.id);
   const [claiming, setClaiming] = useState(false);
@@ -279,6 +280,12 @@ export function UserAlbumView({ album, stickers }: Props) {
     [stickers],
   );
 
+  // ¿Le falta alguna que solo sale en sobres especiales? Explica la marca.
+  const missesSpecial = useMemo(
+    () => specialActive && stickers.some((s) => s.qr_only && !collection.has(s.id)),
+    [specialActive, stickers, collection],
+  );
+
   // Listado de figuritas en el "bolsillo": cualquiera con stock disponible.
   // Incluye:
   //   - las que tiene sin pegar (pasted=false): la primera podría ir al álbum
@@ -414,6 +421,12 @@ export function UserAlbumView({ album, stickers }: Props) {
           <Text style={styles.sectionLabel}>
             EL ÁLBUM · {myPastedCount} / {album.total_stickers}
           </Text>
+          {missesSpecial && (
+            <Text style={styles.sectionHint}>
+              Las marcadas “Solo por QR” salen en sobres especiales: escaneá el QR especial del
+              creador o conseguilas por intercambio.
+            </Text>
+          )}
           <AlbumPager
             totalStickers={album.total_stickers}
             numberStart={albumNumberStart(album)}
@@ -447,7 +460,13 @@ export function UserAlbumView({ album, stickers }: Props) {
               // No pegada todavía (sea que la tenga sin pegar o no la tenga):
               // se ve como silueta gris. La acción de pegar/cambiar vive en
               // la lista de abajo.
-              return <StickerCellMissing number={n} style={cellStyle} />;
+              return (
+                <StickerCellMissing
+                  number={n}
+                  qrOnly={specialActive && s.qr_only && !entry}
+                  style={cellStyle}
+                />
+              );
             }}
           />
         </View>

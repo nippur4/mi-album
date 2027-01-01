@@ -21,6 +21,19 @@ export async function redeemScannedQr(
   try {
     const result = await redeemQrToken(token);
     const extras = result.welcome_packs > 0 ? ` + ${result.welcome_packs} de bienvenida` : '';
+    if (result.special) {
+      Alert.alert(
+        '¡Sobre especial!',
+        `Te otorgamos ${result.packs} sobre${result.packs !== 1 ? 's especiales' : ' especial'}${extras}. Trae solo figuritas especiales del álbum.`,
+        [
+          {
+            text: 'Abrir ahora',
+            onPress: () => router.replace(`/pack/open?albumId=${result.album_id}&special=1`),
+          },
+        ],
+      );
+      return;
+    }
     Alert.alert(
       '¡Sobres reclamados!',
       `Te otorgamos ${result.packs} sobre${result.packs !== 1 ? 's' : ''}${extras}.`,

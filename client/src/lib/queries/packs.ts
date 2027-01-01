@@ -15,17 +15,29 @@ export interface OpenedSticker {
   was_new: boolean;
 }
 
-// Trae el próximo pack sin abrir del user en un álbum.
-export async function fetchNextUnopenedPack(albumId: string): Promise<string | null> {
-  const { data } = await supabase
+export interface UnopenedPack {
+  id: string;
+  // Sobre especial: trae solo figuritas especiales.
+  special: boolean;
+}
+
+// Trae el próximo pack sin abrir del user en un álbum: el más viejo, o primero
+// los especiales si se piden (recién escaneó un QR especial).
+export async function fetchNextUnopenedPack(
+  albumId: string,
+  specialFirst = false,
+): Promise<UnopenedPack | null> {
+  let query = supabase
     .from('packs')
-    .select('id')
+    .select('id, special')
     .eq('album_id', albumId)
-    .is('opened_at', null)
+    .is('opened_at', null);
+  if (specialFirst) query = query.order('special', { ascending: false });
+  const { data } = await query
     .order('granted_at', { ascending: true })
     .limit(1)
     .maybeSingle();
-  return data?.id ?? null;
+  return data ?? null;
 }
 
 export async function openPack(packId: string): Promise<OpenedSticker[]> {

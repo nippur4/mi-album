@@ -8,7 +8,15 @@ import { BottomSheet } from '@/components/bottom-sheet';
 import { QrPosterModal } from '@/components/qr-poster-modal';
 import { Colors, FontFamily, FontSize, Radius, Spacing } from '@/constants/theme';
 import { useMyOwnedAlbums, type Album } from '@/lib/queries/albums';
+import { specialConfig, type PackConfig } from '@/lib/queries/economy';
+import type { QrKind } from '@/lib/queries/qr';
 import { useIsPro } from '@/lib/queries/subscriptions';
+
+// Un QR para mostrar. Un álbum puede tener dos: el común y el especial.
+interface QrEntry {
+  album: Album;
+  kind: QrKind;
+}
 
 interface Props {
   visible: boolean;
@@ -17,21 +25,26 @@ interface Props {
 
 // Modal accionado desde la tab "QR". Ofrece:
 //   - Escanear QR (siempre): navega a /pack/scan.
-//   - Mostrar QR (solo si pro y tiene >=1 álbum con qr.enabled):
-//       1 álbum → abre QrPosterModal directo
-//       N álbumes → muestra chooser inline
+//   - Mostrar QR (solo si pro y tiene >=1 QR activo, común o especial):
+//       1 QR → abre QrPosterModal directo
+//       N QR → muestra chooser inline
 export function QrTabModal({ visible, onClose }: Props) {
   const router = useRouter();
   const { isPro } = useIsPro();
   const { albums } = useMyOwnedAlbums();
-  const [posterFor, setPosterFor] = useState<Album | null>(null);
+  const [posterFor, setPosterFor] = useState<QrEntry | null>(null);
   const [choosing, setChoosing] = useState(false);
 
-  const qrAlbums = useMemo(
+  const qrEntries = useMemo(
     () =>
-      albums.filter(
-        (a) => a.status === 'published' && (a.pack_config as any)?.qr?.enabled === true,
-      ),
+      albums
+        .filter((a) => a.status === 'published')
+        .flatMap((album): QrEntry[] => [
+          ...((album.pack_config as Partial<PackConfig> | null)?.qr?.enabled === true
+            ? [{ album, kind: 'common' as const }]
+            : []),
+          ...(specialConfig(album).enabled ? [{ album, kind: 'special' as const }] : []),
+        ]),
     [albums],
   );
 
@@ -41,9 +54,9 @@ export function QrTabModal({ visible, onClose }: Props) {
   }
 
   function handleShow() {
-    if (!isPro || qrAlbums.length === 0) return;
-    if (qrAlbums.length === 1) {
-      setPosterFor(qrAlbums[0]);
+    if (!isPro || qrEntries.length === 0) return;
+    if (qrEntries.length === 1) {
+      setPosterFor(qrEntries[0]);
       return;
     }
     setChoosing(true);
@@ -55,14 +68,14 @@ export function QrTabModal({ visible, onClose }: Props) {
     onClose();
   }
 
-  const showDisabled = !isPro || qrAlbums.length === 0;
+  const showDisabled = !isPro || qrEntries.length === 0;
   const showHint = !isPro
     ? 'Para generar QR necesitás suscripción Pro.'
-    : qrAlbums.length === 0
+    : qrEntries.length === 0
       ? 'Primero activá QR en algún álbum publicado.'
-      : qrAlbums.length === 1
-        ? `Mostrar QR de ${qrAlbums[0].name}.`
-        : `Elegí de cuál de tus ${qrAlbums.length} álbumes mostrar el QR.`;
+      : qrEntries.length === 1
+        ? `Mostrar ${qrEntries[0].kind === 'special' ? 'el QR especial' : 'QR'} de ${qrEntries[0].album.name}.`
+        : `Elegí cuál de tus ${qrEntries.length} QR mostrar.`;
 
   return (
     <>
@@ -113,19 +126,24 @@ export function QrTabModal({ visible, onClose }: Props) {
           </>
         ) : (
           <>
-            <Text style={styles.chooseLabel}>ELEGÍ EL ÁLBUM</Text>
+            <Text style={styles.chooseLabel}>ELEGÍ EL QR</Text>
             <ScrollView style={styles.chooseList}>
-              {qrAlbums.map((a) => (
+              {qrEntries.map((entry) => (
                 <Pressable
-                  key={a.id}
+                  key={`${entry.album.id}-${entry.kind}`}
                   onPress={() => {
                     setChoosing(false);
-                    setPosterFor(a);
+                    setPosterFor(entry);
                   }}
                   style={({ pressed }) => [styles.albumRow, pressed && styles.pressed]}
                 >
-                  <Avatar source={a.name} size={40} />
-                  <Text style={styles.albumName} numberOfLines={1}>{a.name}</Text>
+                  <Avatar source={entry.album.name} size={40} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.albumName} numberOfLines={1}>{entry.album.name}</Text>
+                    <Text style={styles.optionSub}>
+                      {entry.kind === 'special' ? '★ Sobres especiales' : 'Sobres comunes'}
+                    </Text>
+                  </View>
                   <Feather name="chevron-right" size={20} color={Colors.muted} />
                 </Pressable>
               ))}
@@ -140,8 +158,9 @@ export function QrTabModal({ visible, onClose }: Props) {
       {posterFor && (
         <QrPosterModal
           visible={posterFor !== null}
-          albumId={posterFor.id}
-          albumName={posterFor.name}
+          albumId={posterFor.album.id}
+          albumName={posterFor.album.name}
+          kind={posterFor.kind}
           onClose={() => {
             setPosterFor(null);
             onClose();
@@ -207,7 +226,6 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   albumName: {
-    flex: 1,
     fontFamily: FontFamily.body,
     fontSize: FontSize.body,
     fontWeight: '700',

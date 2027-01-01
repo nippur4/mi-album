@@ -53,6 +53,14 @@ export async function updateSticker(p: UpdateStickerPayload) {
   });
 }
 
+// Marca o desmarca la figurita como especial. RPC aparte: ver migración 0093.
+export async function setStickerQrOnly(stickerId: string, qrOnly: boolean) {
+  return supabase.rpc('fn_set_sticker_qr_only', {
+    p_sticker_id: stickerId,
+    p_qr_only: qrOnly,
+  });
+}
+
 export async function deleteSticker(stickerId: string) {
   return supabase.rpc('fn_delete_sticker', { p_sticker_id: stickerId });
 }

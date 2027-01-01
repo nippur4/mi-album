@@ -216,6 +216,7 @@ export type Database = {
           id: string
           opened_at: string | null
           source: Database["public"]["Enums"]["pack_source"]
+          special: boolean
           user_id: string
         }
         ComputedFields: never
@@ -226,6 +227,7 @@ export type Database = {
           id?: string
           opened_at?: string | null
           source: Database["public"]["Enums"]["pack_source"]
+          special?: boolean
           user_id: string
         }
         Update: {
@@ -235,6 +237,7 @@ export type Database = {
           id?: string
           opened_at?: string | null
           source?: Database["public"]["Enums"]["pack_source"]
+          special?: boolean
           user_id?: string
         }
         Relationships: [
@@ -362,6 +365,7 @@ export type Database = {
           large_key: string
           name: string
           number: number
+          qr_only: boolean
           rarity: Database["public"]["Enums"]["sticker_rarity"]
           thumb_key: string
           traits: NonNullable<Json>
@@ -374,6 +378,7 @@ export type Database = {
           large_key: string
           name: string
           number: number
+          qr_only?: boolean
           rarity?: Database["public"]["Enums"]["sticker_rarity"]
           thumb_key: string
           traits?: NonNullable<Json>
@@ -385,6 +390,7 @@ export type Database = {
           large_key?: string
           name?: string
           number?: number
+          qr_only?: boolean
           rarity?: Database["public"]["Enums"]["sticker_rarity"]
           thumb_key?: string
           traits?: NonNullable<Json>
@@ -544,6 +550,7 @@ export type Database = {
           joined_at: string
           last_daily_claim_at: string | null
           last_qr_redeem_at: string | null
+          last_special_redeem_at: string | null
           trade_when_complete: boolean
           user_id: string
           welcome_granted: boolean
@@ -558,6 +565,7 @@ export type Database = {
           joined_at?: string
           last_daily_claim_at?: string | null
           last_qr_redeem_at?: string | null
+          last_special_redeem_at?: string | null
           trade_when_complete?: boolean
           user_id: string
           welcome_granted?: boolean
@@ -571,6 +579,7 @@ export type Database = {
           joined_at?: string
           last_daily_claim_at?: string | null
           last_qr_redeem_at?: string | null
+          last_special_redeem_at?: string | null
           trade_when_complete?: boolean
           user_id?: string
           welcome_granted?: boolean
@@ -951,7 +960,7 @@ export type Database = {
         Returns: Json
       }
       fn_apply_qr_redeem: {
-        Args: { p_album_id: string; p_user: string }
+        Args: { p_album_id: string; p_special?: boolean; p_user: string }
         Returns: Json
       }
       fn_archive_album: { Args: { p_album_id: string }; Returns: undefined }
@@ -1126,6 +1135,10 @@ export type Database = {
         Args: { p_album_id: string }
         Returns: undefined
       }
+      fn_release_album_specials: {
+        Args: { p_album_id: string }
+        Returns: undefined
+      }
       fn_report_album: {
         Args: { p_album: string; p_details?: string; p_reason: string }
         Returns: undefined
@@ -1155,6 +1168,10 @@ export type Database = {
         Args: { p_album_id: string; p_rank: number }
         Returns: undefined
       }
+      fn_set_album_special: {
+        Args: { p_album_id: string; p_enabled: boolean; p_pack_size?: number }
+        Returns: undefined
+      }
       fn_set_daily_muted: {
         Args: { p_album_id: string; p_muted: boolean }
         Returns: undefined
@@ -1165,6 +1182,10 @@ export type Database = {
       }
       fn_set_free_active_album: {
         Args: { p_album_id: string }
+        Returns: undefined
+      }
+      fn_set_sticker_qr_only: {
+        Args: { p_qr_only: boolean; p_sticker_id: string }
         Returns: undefined
       }
       fn_set_trade_prefs: {

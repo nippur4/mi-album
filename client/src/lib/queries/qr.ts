@@ -12,11 +12,17 @@ export interface RedeemQrResult {
   joined: boolean;
   welcome_packs: number;
   album_id: string;
+  // true = el QR era el especial: `packs` son sobres especiales.
+  special?: boolean;
 }
 
-export async function generateQrToken(albumId: string): Promise<string> {
+// 'special' = QR de sobres especiales; tiene su propia espera.
+export type QrKind = 'common' | 'special';
+
+export async function generateQrToken(albumId: string, kind: QrKind = 'common'): Promise<string> {
   const body = await callEdgeFunction<{ token: string }>('generate_qr', {
     album_id: albumId,
+    ...(kind === 'special' ? { kind } : {}),
   });
   return body.token;
 }

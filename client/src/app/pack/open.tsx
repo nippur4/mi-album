@@ -23,11 +23,13 @@ import { Colors, FontFamily, FontSize, RarityFrame, Radius, Spacing } from '@/co
 import { celebrateIfCompleted } from '@/lib/album-celebration';
 import { errorMessage } from '@/lib/errors';
 import { albumNumberStart, useAlbumRow } from '@/lib/queries/albums';
+import { specialConfig } from '@/lib/queries/economy';
 import {
   fetchNextUnopenedPack,
   openPack,
   pasteSticker,
   type OpenedSticker,
+  type UnopenedPack,
 } from '@/lib/queries/packs';
 import { isPreset, r2Url, thumbFromLargeKey } from '@/lib/storage';
 import { albumSfxTheme, initSfx, playSfx } from '@/lib/sfx';
@@ -56,8 +58,14 @@ const T_LOCAL = T_SHAKE + T_PEEK_IN + T_CARDS; // ~760
 const T_SWELL = 300;
 const T_FLASH = 180;
 
+// Sobre especial: violeta en vez de rojo, con cinta dorada.
+const SPECIAL_BG = '#35224F';
+const SPECIAL_PACK = ['#6B449C', '#3B2460'] as const;
+
 export default function OpenPackScreen() {
-  const { albumId } = useLocalSearchParams<{ albumId: string }>();
+  // special=1: viene de escanear un QR especial → esos sobres van primero.
+  const { albumId, special } = useLocalSearchParams<{ albumId: string; special?: string }>();
+  const specialFirst = special === '1';
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
@@ -71,7 +79,6 @@ export default function OpenPackScreen() {
   // así aparece instantáneo. El large (1200px) era una descarga fresca y lenta.
   const packKey = album?.pack_thumb_key ?? album?.pack_large_key;
   const hasPackMedia = !!packKey && (isPreset(packKey) || !!r2Url(packKey));
-  const packSize = Number((album?.pack_config as any)?.pack_size ?? 5);
   // El álbum especial (number_start=0, 1001 figuritas) no muestra número ni
   // nombre en la reveal: son irrelevantes ahí y tapan la figurita. Sí la rareza.
   const hideCardLabels = !!album && albumNumberStart(album) === 0;
@@ -82,9 +89,14 @@ export default function OpenPackScreen() {
   // Sonidos temáticos por álbum (ej. rugidos en el álbum de dinosaurios).
   const sfxTheme = albumSfxTheme(albumId);
 
-  const [packId, setPackId] = useState<string | null>(null);
+  const [pack, setPack] = useState<UnopenedPack | null>(null);
   // El sobre que sigue: undefined = todavía consultando, null = no queda otro.
-  const [nextPackId, setNextPackId] = useState<string | null | undefined>(undefined);
+  const [nextPack, setNextPack] = useState<UnopenedPack | null | undefined>(undefined);
+  // Mientras carga, el parámetro ya dice cómo pintarlo (evita el cambio de color).
+  const isSpecial = pack ? pack.special : specialFirst;
+  const packSize = isSpecial
+    ? specialConfig(album).packSize
+    : Number((album?.pack_config as any)?.pack_size ?? 5);
   const [phase, setPhase] = useState<Phase>('idle');
   const [stickers, setStickers] = useState<OpenedSticker[]>([]);
   const [pastingAll, setPastingAll] = useState(false);
@@ -102,15 +114,15 @@ export default function OpenPackScreen() {
   // Cargar el próximo pack al entrar
   useEffect(() => {
     if (!albumId) return;
-    fetchNextUnopenedPack(albumId).then((id) => {
-      if (!id) {
+    fetchNextUnopenedPack(albumId, specialFirst).then((next) => {
+      if (!next) {
         Alert.alert('No hay sobres', 'No tenés sobres sin abrir en este álbum.');
         leave();
       } else {
-        setPackId(id);
+        setPack(next);
       }
     });
-  }, [albumId, leave]);
+  }, [albumId, specialFirst, leave]);
 
   // --- Animación del sobre -------------------------------------------------
   const shake = useSharedValue(0);      // tilt: breathing en idle, sacudida al abrir
@@ -174,7 +186,7 @@ export default function OpenPackScreen() {
   const flashStyle = useAnimatedStyle(() => ({ opacity: flash.value }));
 
   async function handleOpen() {
-    if (!packId || phase !== 'idle') return;
+    if (!pack || phase !== 'idle') return;
 
     // El primer sonido va dentro del gesto del tap: en web eso "desbloquea" el
     // audio del navegador.
@@ -202,10 +214,10 @@ export default function OpenPackScreen() {
     setPhase('opening');
     const t0 = Date.now();
     try {
-      const result = await openPack(packId);
+      const result = await openPack(pack.id);
       // Define el botón de la reveal: "Abrir otro sobre" o "Listo".
-      setNextPackId(undefined);
-      fetchNextUnopenedPack(albumId).then(setNextPackId, () => setNextPackId(null));
+      setNextPack(undefined);
+      fetchNextUnopenedPack(albumId, specialFirst).then(setNextPack, () => setNextPack(null));
       // Precargar los thumbs de las figuritas mientras corre la animación de
       // apertura (~1s), para que la reveal no tenga que esperar la descarga.
       // Muchas ya estarán en cache (grilla del álbum), esto cubre las nuevas.
@@ -301,14 +313,14 @@ export default function OpenPackScreen() {
   }
 
   function handleOpenAnother() {
-    if (!nextPackId) {
+    if (!nextPack) {
       leave();
       return;
     }
     // Los shared values sobreviven al cambio de fase (es el mismo componente):
     // sin reset el sobre nuevo aparecería ya abierto y desvanecido.
     resetOpenAnim();
-    setPackId(nextPackId);
+    setPack(nextPack);
     setPhase('idle');
     setStickers([]);
     setPasted(false);
@@ -375,10 +387,10 @@ export default function OpenPackScreen() {
           )}
           {pasted && <Text style={styles.pastedDone}>¡Listo, pegadas!</Text>}
           <Button
-            label={nextPackId === null ? 'Listo' : 'Abrir otro sobre'}
+            label={nextPack === null ? 'Listo' : 'Abrir otro sobre'}
             onPress={handleOpenAnother}
-            loading={nextPackId === undefined}
-            disabled={nextPackId === undefined}
+            loading={nextPack === undefined}
+            disabled={nextPack === undefined}
           />
         </View>
 
@@ -394,15 +406,15 @@ export default function OpenPackScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <LinearGradient
-        colors={['#3D2A1E', Colors.ink]}
+        colors={[isSpecial ? SPECIAL_BG : '#3D2A1E', Colors.ink]}
         style={StyleSheet.absoluteFill}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
       />
       <ScreenHeader title=" " back tint="light" />
       <View style={styles.idleBody}>
-        <Text style={styles.idleKicker}>SOBRE DISPONIBLE</Text>
-        <Pressable onPress={handleOpen} disabled={phase !== 'idle' || !packId}>
+        <Text style={styles.idleKicker}>{isSpecial ? 'SOBRE ESPECIAL' : 'SOBRE DISPONIBLE'}</Text>
+        <Pressable onPress={handleOpen} disabled={phase !== 'idle' || !pack}>
           {/* Wrapper SIN overflow hidden: la luz y las figuritas asoman por
               arriba del borde del sobre. El sobre en sí sigue clipeando su
               media. */}
@@ -423,12 +435,12 @@ export default function OpenPackScreen() {
             {PEEK_CARDS.map((p, i) => (
               <PeekCard key={i} progress={peek} zoom={zoom} spec={p} />
             ))}
-            <Animated.View style={[styles.envelope, envelopeStyle]}>
+            <Animated.View style={[styles.envelope, isSpecial && styles.envelopeSpecial, envelopeStyle]}>
               <MediaBackground
                 mediaKey={packKey}
                 fallback={
                   <LinearGradient
-                    colors={[Colors.red, Colors.redDark]}
+                    colors={isSpecial ? SPECIAL_PACK : [Colors.red, Colors.redDark]}
                     style={StyleSheet.absoluteFill}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 0, y: 1 }}
@@ -444,8 +456,14 @@ export default function OpenPackScreen() {
                   end={{ x: 0.5, y: 1 }}
                 />
               )}
-              <View style={styles.envelopeStripe} />
-              <Text style={styles.envelopeBrand}>SOBRE</Text>
+              {isSpecial ? (
+                <View style={styles.specialRibbon}>
+                  <Text style={styles.specialRibbonText}>✦ ESPECIAL ✦</Text>
+                </View>
+              ) : (
+                <View style={styles.envelopeStripe} />
+              )}
+              <Text style={[styles.envelopeBrand, isSpecial && styles.envelopeBrandSpecial]}>SOBRE</Text>
               <Text style={styles.envelopeSubBrand}>OFICIAL</Text>
               <Text
                 style={[styles.envelopeBig, { fontSize: nameSize, lineHeight: nameSize + 3 }]}
@@ -575,7 +593,7 @@ function RevealHeader({
 
   return (
     <Animated.View style={[styles.revealHead, popStyle]}>
-      <Text style={styles.revealKicker}>¡{count} FIGURITAS!</Text>
+      <Text style={styles.revealKicker}>¡{count} FIGURITA{count === 1 ? '' : 'S'}!</Text>
       <Text style={styles.revealSub}>
         {newCount} nueva{newCount !== 1 ? 's' : ''} · {repeCount} repetida{repeCount !== 1 ? 's' : ''}
       </Text>
@@ -851,6 +869,30 @@ const styles = StyleSheet.create({
     height: 12,
     backgroundColor: Colors.gold,
   },
+  // El borde distingue al especial también cuando el álbum tiene foto de sobre.
+  envelopeSpecial: {
+    borderWidth: 3,
+    borderColor: Colors.gold,
+  },
+  specialRibbon: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.gold,
+  },
+  specialRibbonText: {
+    fontFamily: FontFamily.mono,
+    fontSize: 11,
+    color: Colors.ink,
+    letterSpacing: 2.5,
+    fontWeight: '800',
+  },
+  // Deja lugar a la cinta, más alta que la franja común.
+  envelopeBrandSpecial: { marginTop: Spacing.lg },
   // Pluma de luz anclada en la boca del sobre: la mitad de abajo queda tapada
   // por el sobre, lo que sale por arriba del borde es lo que se ve.
   mouthGlow: {
