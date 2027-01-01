@@ -306,6 +306,7 @@
     <li><strong>Crear álbum</strong> (nombre, cantidad de figuritas, carátula y sobre — imagen propia o preset del admin).</li>
     <li><strong>Cargar figuritas</strong>: individual (con número, nombre y rareza) o <strong>carga masiva</strong> (varias imágenes → números libres en orden, nombre <code>#NN</code>, rareza común). Modo reordenar con swap atómico (<code>fn_swap_sticker_positions</code>).</li>
     <li><strong>Configurar economía</strong>: sobre diario (diario/semanal) y/o QR <span class="tag pro">PRO</span>, tamaño del sobre (1–10).</li>
+    <li><strong>Figuritas y sobres especiales</strong> <span class="tag pro">PRO</span> <span class="tag srv">0093</span>: figuritas que solo salen en sobres especiales, entregados con un QR propio. Se activan y se marcan en borrador (hace falta al menos una especial y una común para publicar). Publicado el álbum, se pueden pasar todas juntas a sobres comunes, sin vuelta atrás; figuritas y rarezas no cambian.</li>
     <li><strong>Editar hojas</strong>: color, textura, composición, títulos (ver §7).</li>
     <li><strong>Publicar</strong>: valida numeración completa server-side. <strong>Publicado = inmutable e irreversible</strong> (regla del mundo físico). Después de publicar solo se pueden editar las hojas.</li>
     <li><strong>Compartir</strong>: código de 6 caracteres (tap para copiar), link https clickeable (<code>mi-album.pages.dev/join/CODE</code> — los custom schemes no se linkifican en WhatsApp; helper <code>joinLinkFor()</code>), o póster QR.</li>
@@ -355,6 +356,7 @@
     <tr><th>Mecanismo</th><th>Cómo funciona</th><th>Gate</th></tr>
     <tr><td><strong>Sobre diario</strong></td><td>Cooldown rodante desde el último claim: nominal 24h/168h con margen de <strong>−3h</strong> efectivo (21h / 165h, migración 0078). Claim manual desde el álbum o el tab Sobres.</td><td>Semanal y &gt;1 sobre: PRO</td></tr>
     <tr><td><strong>QR</strong></td><td>Póster con token HMAC (secret en la tabla aparte <code>album_qr_secrets</code>, sin acceso público). Escaneo → <code>redeem_qr</code>, cooldown por usuario.</td><td>PRO</td></tr>
+    <tr><td><strong>QR especial</strong></td><td>Otro QR, con <code>kind: special</code> firmado: 1 sobre especial por escaneo, espera propia de 24 h. Trae 1, 3 o 5 figuritas, solo especiales (<code>stickers.qr_only</code>). Los demás sobres nunca traen especiales.</td><td>PRO</td></tr>
     <tr><td><strong>Bienvenida</strong></td><td>Sobres extra configurables al unirse.</td><td>—</td></tr>
     <tr><td><strong>Publicidad</strong></td><td>Rewarded ad (AdMob) → 1 sobre. Solo en los 3 álbumes especiales, tope 2/día por usuario, solo Android. Ver abajo.</td><td>Android</td></tr>
   </table>

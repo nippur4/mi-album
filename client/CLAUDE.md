@@ -2,7 +2,7 @@
 
 ## Estado del proyecto
 
-**Último build: 1.9.0 / versionCode 21** (2026-12-29, `client/builds/mi-album-1.9.0-vc21.aab`, generado; lo sube Nico a Play): correcciones del 2026-12-29 (rareza en español, título "NUEVO ÁLBUM", textura Lunas), más lo del vc20: navegación y experiencia (sesión 2026-12-28), más lo del vc19: seguir cambiando con álbum completo, coincidencias y cupo en el selector, favoritos, compartir unificado, PDF arriba del álbum, seguridad e índices. Mismo `version` que el vc18 a propósito: sin cambios nativos, una OTA sirve para los dos. El próximo es **versionCode 22**. Web en vivo con todo, más la portada y las correcciones del 2026-12-29 (commit `23c6c56`). Migraciones aplicadas hasta la **0092**.
+**Último build: 1.9.0 / versionCode 22** (2027-01-01, `client/builds/mi-album-1.9.0-vc22.aab`, generado; lo sube Nico a Play): figuritas y sobres especiales y probabilidad real, más lo del vc21: correcciones del 2026-12-29 (rareza en español, título "NUEVO ÁLBUM", textura Lunas), más lo del vc20: navegación y experiencia (sesión 2026-12-28), más lo del vc19: seguir cambiando con álbum completo, coincidencias y cupo en el selector, favoritos, compartir unificado, PDF arriba del álbum, seguridad e índices. Mismo `version` que el vc18 a propósito: sin cambios nativos, una OTA sirve para los dos. El próximo es **versionCode 23**. Web en vivo con todo, más la portada, las correcciones del 2026-12-29 y las figuritas especiales (commit `3acab95`). Migraciones aplicadas hasta la **0093**.
 
 > **Las OTA nunca le llegaron a nadie hasta el vc17 inclusive** (descubierto 2026-12-26). Los builds locales no mandaban el header `expo-channel-name` (EAS lo inyecta solo en sus propios builds) y el canal `production` no existía; `eas update` igual decía "Published!". Arreglado: canal creado + `updates.requestHeaders` en `app.json` + el meta-data equivalente en `android/app/src/main/AndroidManifest.xml` (gitignoreado; `prebuild` lo regenera desde app.json). Rige desde el vc18. Lo que más abajo dice que "ya está desplegado por OTA" no llegó: esos cambios viajan solo dentro de los builds.
 
@@ -22,6 +22,14 @@ Decisiones de Nico: portada para quien entra sin sesión, dirigida a **quien qui
 - **Ficha de Play**: textos en `PLAY_STORE_SUBMISSION.md` e imágenes en `play-store/`. Play rechaza capturas cuyo lado mayor pase del doble del menor: las del teléfono (720×1600) no sirven crudas.
 - **Correcciones**: la rareza al abrir un sobre salía en inglés, la tilde de "NUEVO ÁLBUM" pisaba la N y la textura Lunas no dibujaba nada. En la web ya están; en Android, desde el vc21 (el vc20 no las trae).
 - **Pendiente**: que Nico confirme el login con Google y con mail desde la portada; Search Console y Bing; botón de Play en la portada cuando la ficha sea pública. La ficha de Play se carga recién cuando aprueben la beta (decisión de Nico, para hacerlo una sola vez): **revisar textos y capturas antes**, por si la app cambió.
+
+#### Sesión 2027-01-01 — figuritas y sobres especiales (Pro) + probabilidad real (migración 0093, aplicada; web publicada, commit `3acab95`; Android desde el vc22)
+Diseño: `docs/superpowers/specs/2026-12-31-figuritas-especiales-design.md`.
+- **Regla**: un sobre especial (`packs.special`) trae solo especiales (`stickers.qr_only`); cualquier otro sobre, solo normales. Los especiales se consiguen con un QR propio (`kind: 'special'` dentro de lo firmado; sin `kind` = QR común, así los impresos siguen valiendo). Tienen rareza, se intercambian y cuentan para completar.
+- **Solo en borrador se marcan.** Publicado, `fn_release_album_specials` las pasa TODAS a comunes, sin vuelta atrás: cambia cómo se consiguen, no la figurita ni la rareza. No exige Pro vigente.
+- **Config** en `pack_config.special` = `{ enabled, pack_size: 1|3|5, count: 1, cooldown_hours: 24 }`. Solo la tocan `fn_set_album_special` y la liberación; `fn_update_album_economy` ignora el que llegue (la app vieja lo borraría). Espera aparte: `last_special_redeem_at`.
+- **Jugador**: mostrar "Solo por QR" exige `sticker.qr_only` **y** `specialActive` (de `fn_player_album_sidedata`): la grilla publicada se cachea sin vencimiento y no se entera de la liberación. `/pack/open?special=1` abre primero los especiales. `PERSIST_BUSTER` v3.
+- **Probabilidad**: `lib/pack-probability.ts` calcula exacto el sorteo sin repetición de `open_pack` (contrastado con simulación). Si cambian los pesos o `pickPack`, cambiarlo también ahí. Los porcentajes fijos 50/27/15/8 no eran reales.
 
 #### Sesión 2026-12-28 — navegación y experiencia: jugadores nuevos y admin (migración 0092, aplicada 2026-12-28; web publicada por push a master)
 
