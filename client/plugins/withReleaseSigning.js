@@ -39,6 +39,17 @@ const SIGNING_CONFIGS = `    signingConfigs {
         }
     }`;
 
+const FRESH_UPDATES_MANIFEST = String.raw`
+// [freshUpdatesManifest] Regenera en cada build el manifest de expo-updates
+// (id + fecha). Gradle lo daba por hecho y todos los builds salían con la fecha
+// del primero: cualquier OTA posterior le ganaba al código de un build nuevo.
+tasks.configureEach { task ->
+    if (task.name ==~ /create.*UpdatesResources/) {
+        task.outputs.upToDateWhen { false }
+    }
+}
+`;
+
 module.exports = function withReleaseSigning(config) {
   // En EAS Build NO tocamos nada: EAS maneja la firma con sus propias
   // credenciales remotas (el flujo que ya sube a Play). Solo aplicamos en
@@ -77,6 +88,11 @@ module.exports = function withReleaseSigning(config) {
       /(\/\/ Caution! In production[\s\S]*?)signingConfig signingConfigs\.debug/,
       '$1signingConfig keystorePropsFile.exists() ? signingConfigs.release : signingConfigs.debug',
     );
+
+    // 4) Fecha e id nuevos del manifest de expo-updates en cada build.
+    if (!g.includes('[freshUpdatesManifest]')) {
+      g = `${g.trimEnd()}\n${FRESH_UPDATES_MANIFEST}`;
+    }
 
     cfg.modResults.contents = g;
     return cfg;
